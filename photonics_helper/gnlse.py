@@ -33,6 +33,38 @@ _BETAS_UNITS: tuple[str, ...] = ("ps^k/m", "s^k/m", "SI")
 # `shock_bandwidth_limit=` keyword (see `SplitStepEngine.__init__`).
 _SHOCK_TAYLOR_LIMIT = 0.2
 
+#: Third-harmonic coefficient, relative to the Kerr (SPM) coefficient.
+#:
+#: **One third.** The printed page and the algebra agree, and the arithmetic
+#: is short enough to check on sight:
+#:
+#: ``E(t) = ½[A e^{−iω₀t} + c.c.]`` is real, so ``|E|²E`` *is* ``E³``, and
+#: with ``Ac = conj(A)``
+#:
+#:     E³ ⊃ (1/8)A³ e^{−3iω₀t}  +  (3/8)A²Ac e^{−iω₀t}
+#:
+#: The ``3ω₀`` component, written against the ``e^{−iω₀t}`` carrier, is the
+#: envelope source ``(1/8)A³ e^{−2iω₀t}``; the Kerr source is ``(3/8)|A|²A``.
+#: ``(1/8)/(3/8) = 1/3``. The same 1:3 appears twice more: as the degeneracy
+#: count (three permutations of ``{ω₀,ω₀,−ω₀}`` make ``ω₀``, one of
+#: ``{ω₀,ω₀,ω₀}`` makes ``3ω₀``) and as Boyd's amplitude split
+#: ``(3/4)|A|²A : (1/4)A³``.
+#:
+#: The ``½`` found in some restatements is **not** a field-normalisation
+#: convention that turns 1/3 into 1/2: keeping only the ``2|A|²`` centre term
+#: of ``|E|²`` and dropping the ``(1/8)A²Ac`` cross-term gives
+#: ``(1/4)|A|²A : (1/8)A³ = 1/2``, which under-states the Kerr coefficient by
+#: 3/2 while leaving the harmonic untouched. Shipping it would be a 1.5×
+#: error on the harmonic *relative to SPM*.
+#:
+#: Anchor: Genty, Kinsler, Kibler & Dudley, *Opt. Express* **15**, 5382
+#: (2007), Eq. (4), p. 5385 — read from a 400 dpi render of the page (the
+#: fraction is ``1`` over ``3``), and this PDF's text layer emits ``1`` over
+#: ``3`` as well. There the term sits **inside** the ``(1−f_R)`` bracket, i.e.
+#: in the instantaneous arm, not the Raman arm. A test pins the coefficient
+#: against the analytic weak-pump result.
+THG_KERR_RATIO = 1.0 / 3.0
+
 # Suzuki triple-jump weights for a 4th-order symmetric composition of Strang
 # steps:  S2(w0*dz) S2(w1*dz) S2(w0*dz).
 #
@@ -1161,6 +1193,36 @@ class SplitStepEngine:
         develops a blue-shifted centroid and positive spectral skew with
         ``1 + Ω·τ`` and the mirror-image red shift with ``1 − Ω·τ``, and
         (iii) energy is conserved.
+    include_third_harmonic : bool
+        Include the third-harmonic (GNEE) source term. Default ``False``.
+
+        Adds ``iγ(1 + iτ_shock ∂_t)[(1−f_R)·⅓·A³·e^{−2iω₀t}]`` to the
+        nonlinear RHS — the ``U³`` term Genty, Kinsler, Kibler & Dudley
+        (*Opt. Express* **15**, 5382 (2007), Eq. (4), p. 5385) keep beside
+        Blow & Wood's ``|A|²A``, with the library's carrier placing it at
+        ``Ω = +2ω₀`` (i.e. ``λ₀/3``, blue side). ``THG_KERR_RATIO = ⅓`` and
+        the ``(1−f_R)`` bracket are read off that equation; the coefficient
+        is re-derived in :data:`THG_KERR_RATIO`.
+
+        The source is complex, so it cannot ride in the exact phase
+        ``exp(iγP_NL dz)``: ``strang``/``yoshida4`` advance it as an explicit
+        RK4 correction in the interaction picture, with its own substep
+        control, beside the shock correction; ``etdrk4``/``rk4ip`` carry it
+        inside ``N(A)``. Every scheme applies it; none is refused on its own.
+
+        **The grid must represent the harmonic.** The source is ``𝔉{A³}``
+        shifted by ``−2ω₀``, so its half-width is at least three times the
+        input's; :meth:`_validate_third_harmonic_grid` raises unless
+        ``Ω_max ≥ 2ω₀ + 3·Ω_edge(input)``. Note this is disjoint from the
+        shock grid's ``Ω_max < ω₀``, so arming both needs
+        ``allow_out_of_band_shock=True``.
+
+        **Conservation semantics change.** ``3hν → hν`` conserves energy and
+        not photons — the mirror image of Raman — so with this flag set the
+        drift gate judges the unweighted energy (see
+        :func:`_conserves_photon_number`) and ``photon_number_vs_z`` is a
+        diagnostic expected to drift. Refused with ``conserving_shock`` and
+        with an active ``gamma_omega`` (both are real-phase constructions).
     tau_shock : float | None
         Shock timescale override in seconds (SI); ``None`` uses ``1/ω₀``.
     allow_out_of_band_shock : bool
@@ -1326,6 +1388,7 @@ class SplitStepEngine:
         betas: NDArray | None = None,
         include_raman: bool = False,
         include_self_steepening: bool = False,
+        include_third_harmonic: bool = False,
         include_tpa: bool = False,
         include_free_carriers: bool = False,
         beta_tpa_pointwise: bool = False,
@@ -1400,6 +1463,10 @@ class SplitStepEngine:
                 "include_raman=False."
             )
         self.include_self_steepening = include_self_steepening
+        #: Opt-in third-harmonic (GNEE) source term; see the class docstring
+        #: and :data:`THG_KERR_RATIO`. Inert until armed: every code path is
+        #: guarded, so ``False`` reproduces the pre-change output bit-for-bit.
+        self.include_third_harmonic = bool(include_third_harmonic)
         self.include_tpa = include_tpa
         self.include_free_carriers = include_free_carriers
         if (
@@ -1577,6 +1644,44 @@ class SplitStepEngine:
                     UserWarning,
                     stacklevel=2,
                 )
+        # Refusals for the third harmonic, placed after both ``gamma_omega``
+        # and ``conserving_shock`` are settled so the tests below read the
+        # resolved state rather than the raw keywords.
+        if self.include_third_harmonic and self.conserving_shock:
+            raise ValueError(
+                "include_third_harmonic=True cannot be combined with "
+                "conserving_shock=True: pcGNLSE splits the nonlinear bracket "
+                "into real phases (signed γ instantaneous, |γ| delayed), and "
+                "the harmonic is a complex source — putting "
+                "iγ·⅓·e^{−2iω₀t}A³ inside an exponent is not the same "
+                "operator. Use conserving_shock=False (the default) for the "
+                "harmonic, or drop include_third_harmonic to keep the pcGNLSE "
+                "split."
+            )
+        if self.include_third_harmonic and self._gamma_omega is not None:
+            raise ValueError(
+                "include_third_harmonic=True cannot be combined with an "
+                "active gamma_omega=: the symmetrised √γ(Ω) ordering is "
+                "derived for a phase operator, and a complex source needs its "
+                "own derivation (which √γ(ω₀+Ω) sits on the left, and whether "
+                "the (1 + τΩ) factor rides inside or outside). Use a scalar "
+                "gamma/gamma_fn for the harmonic run, or drop "
+                "include_third_harmonic."
+            )
+        if self.include_third_harmonic and self.gamma_fn is None and self._a_eff_fn is None:
+            # Inert flag, the include_tpa precedent: a flag that silently does
+            # nothing is a trap. Only a *static* zero γ is accused — a γ(z)
+            # that happens to start at zero is a legitimate ramp.
+            if self._get_gamma(0.0) == 0.0:
+                warnings.warn(
+                    "include_third_harmonic=True on a fiber with γ == 0 "
+                    "applies nothing: the harmonic source is iγ(1 + iτ∂_t)[…], "
+                    "so it scales with γ. Give the fiber a nonzero n2/gamma, "
+                    "or drop include_third_harmonic.",
+                    UserWarning,
+                    stacklevel=2,
+                )
+
         #: Diagnostic-only opt-in for the *naive* (non-Hermitian)
         #: ``iγ(Ω)·F{P·A}`` form; the default symmetrised form is the one
         #: that conserves energy.
@@ -1680,6 +1785,8 @@ class SplitStepEngine:
         self._U = 0.0  # carrier density for TPA
         self._N: NDArray | None = None  # time-resolved carrier population
 
+        if self.include_third_harmonic:
+            self._validate_third_harmonic_grid()
         if self.include_self_steepening:
             self._validate_shock_grid()
         self._warn_z_dependent_hooks_etdrk4()
@@ -1794,6 +1901,60 @@ class SplitStepEngine:
             allow_out_of_band_shock=self.allow_out_of_band_shock,
             shock_bandwidth_limit=self.shock_bandwidth_limit,
             stacklevel=3,
+        )
+
+    def _validate_third_harmonic_grid(self) -> None:
+        """Refuse a grid on which the third-harmonic source cannot be represented.
+
+        The source is ``𝔉{A³}`` shifted by ``−2ω₀``, and ``𝔉{A³}`` is the
+        triple self-convolution of the envelope spectrum, so its half-width is
+        at least three times the input's. A grid that carries ``ω₀`` but not
+        ``2ω₀`` folds the source at birth; one that carries ``2ω₀`` but not the
+        convolution skirt folds its skirt. Both are silent corruption.
+
+        This is the hard branch in :meth:`_validate_shock_grid`'s style — a
+        raise, not a warning — and it deliberately has **no** ``allow_…``
+        opt-out: exceeding the shock bandwidth degrades a derivation the run
+        is still a legitimate sample of, whereas an aliased source is not a
+        degraded sample but a wrong one, and nothing in the output would reveal
+        it afterwards.
+
+        The condition is ``Ω_max >= 2ω₀ + 3·Ω_edge``, with ``Ω_edge`` the
+        largest ``|Ω|`` at which the *input* pulse's spectral amplitude is
+        still ``>= 1e-3`` of its peak. The construction-time field is the only
+        spectrum available here and it is the right proxy: no generated band
+        can be narrower than the pump's own convolution width at the moment the
+        harmonic first appears. Note the condition is disjoint from the shock
+        grid's ``Ω_max < ω₀``, so a run with both terms needs
+        ``allow_out_of_band_shock=True``.
+        """
+        omega0 = float(self.omega0)
+        spectrum = np.abs(np.asarray(self.grid.fft(self.A), dtype=complex))
+        peak = float(np.max(spectrum)) if spectrum.size else 0.0
+        omega_edge = 0.0
+        if peak > 0.0:
+            above = np.abs(self.grid.w)[spectrum >= 1e-3 * peak]
+            if above.size:
+                omega_edge = float(np.max(above))
+        omega_req = 2.0 * omega0 + 3.0 * omega_edge
+        omega_max = float(self.grid.omega_max)
+        if omega_max >= omega_req:
+            return
+        n_now = int(self.grid.N)
+        tmax_now = float(self.grid.Tmax.as_s)
+        # Ω_max = πN/Tmax, so N >= Ω_req·Tmax/π (and Tmax <= πN/Ω_req).
+        n_req = int(2 ** np.ceil(np.log2(max(omega_req * tmax_now / np.pi, 2.0))))
+        tmax_req = float(np.pi * n_now / omega_req)
+        raise ValueError(
+            "include_third_harmonic=True needs the grid to represent the "
+            "harmonic source, i.e. Ω_max >= 2ω₀ + 3·Ω_edge(input), but got "
+            f"Ω_max = {omega_max:.4e} rad/s < {omega_req:.4e} rad/s "
+            f"(ω₀ = {omega0:.4e} rad/s, Ω_edge = {omega_edge:.4e} rad/s). "
+            f"The grid has N = {n_now} samples over Tmax = {tmax_now:.4e} s. "
+            f"Fix by raising N to {n_req} (a power of two) at this Tmax, or by "
+            f"reducing Tmax to <= {tmax_req:.4e} s at this N; both keep "
+            "Ω_max = πN/Tmax above the requirement. An aliased source is not "
+            "representable, so this refuses rather than warns."
         )
 
     def _linear_step(self, A: NDArray, dz: float) -> NDArray:
@@ -2024,6 +2185,78 @@ class SplitStepEngine:
             self._h_R_fft_cache = self.grid.fft(h_R)
         return self._h_R_fft_cache
 
+    def _third_harmonic_fR(self) -> float:
+        """``f_R`` for the harmonic's ``(1−f_R)`` bracket (0.0 when Raman is off).
+
+        Genty et al. 2007 Eq. (4) places the ``U³`` term **inside** the
+        ``(1−f_R)[…]`` bracket, i.e. in the instantaneous arm: it is scaled by
+        ``(1−f_R)`` and is not part of the Raman convolution. With no response
+        object there is no delayed arm and the factor is 1 (``f_R = 0``), which
+        is why every coefficient test runs Raman-off.
+        """
+        if self.include_raman and self.raman_response is not None:
+            return float(_response_fR(self.raman_response))
+        return 0.0
+
+    def _third_harmonic_rhs(self, A: NDArray, gamma: float) -> NDArray:
+        """The third-harmonic source ``iγ(1 + iτ_shock ∂_t)[(1−f_R)·⅓·A³·e^{−2iω₀t}]``.
+
+        The time-domain phase ``e^{−2iω₀t}`` puts the source at ``Ω = +2ω₀``
+        — the blue side, ``λ₀/3`` — under this grid's synthesis kernel
+        ``e^{−iΩt}`` with carrier ``e^{−iω₀t}``. A spectral shift of ``𝔉{A³}``
+        would be equivalent but its bin index ``2ω₀/ΔΩ`` is an integer only by
+        accident; the time-domain multiply is exact on any grid.
+
+        With self-steepening the ``(1 + τ_shock·Ω)`` factor is applied
+        bin-by-bin to the source — the same exact symbol
+        :meth:`_nonlinear_rhs` applies to ``P_NL·A``, so at ``Ω = 2ω₀`` with
+        ``τ_shock = 1/ω₀`` it gives ``1 + 2ω₀/ω₀ = 3 = ω/ω₀`` with no special
+        case (pinned by ``test_shock_symbol_is_exact_at_the_harmonic``).
+        Without it the term is the bare ``iγ·src``.
+        """
+        src = (
+            (1.0 - self._third_harmonic_fR())
+            * THG_KERR_RATIO
+            * (A * A * A)
+            * np.exp(-2j * float(self.omega0) * self.grid.t)
+        )
+        if self.include_self_steepening:
+            kernel = 1j * gamma * (1.0 + self.tau_shock * self.grid.w)
+            return np.asarray(
+                self.grid.ifft(kernel * self.grid.fft(src)), dtype=complex
+            )
+        return np.asarray(1j * gamma * src, dtype=complex)
+
+    def _third_harmonic_correction(
+        self, A: NDArray, gamma: float, dz: float
+    ) -> NDArray:
+        """Explicit RK4 advance of the harmonic source over ``dz``.
+
+        The source is complex, so it cannot enter the exact phase
+        ``exp(iγP_NL dz)`` (a real rotation); it is advanced as a source in the
+        interaction picture, exactly as the shock correction is, and with its
+        own substep count from its own rate estimate — the shock loop is left
+        untouched so no stored number moves.
+        """
+
+        def rhs(state: NDArray) -> NDArray:
+            return self._third_harmonic_rhs(state, gamma)
+
+        rate = abs(gamma) * THG_KERR_RATIO * (1.0 - self._third_harmonic_fR())
+        if self.include_self_steepening:
+            rate *= 1.0 + self.tau_shock * float(self.grid.omega_max)
+        rate *= float(np.max(np.abs(A) ** 2))
+        n_sub = int(min(200, max(1, np.ceil(rate * dz / 0.05))))
+        h_sub = dz / n_sub
+        out = np.asarray(A, dtype=complex)
+        for _ in range(n_sub):
+            k1 = rhs(out)
+            k2 = rhs(out + 0.5 * h_sub * k1)
+            k3 = rhs(out + 0.5 * h_sub * k2)
+            k4 = rhs(out + h_sub * k3)
+            out = out + (h_sub / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+        return out
+
     def _nonlinear_step(self, A: NDArray, dz: float) -> tuple[NDArray, float]:
         """Apply nonlinear effects with an interaction-picture shock step.
 
@@ -2202,6 +2435,13 @@ class SplitStepEngine:
             for _ in range(n_sub):
                 A_state = _rk4_shock(A_state, h_sub)
 
+            if self.include_third_harmonic:
+                # The harmonic source is complex, so it cannot ride in the
+                # (unitary) shock correction: it is its own explicit RK4
+                # correction — half phase, shock RK4, harmonic RK4, trailing
+                # half phase.
+                A_state = self._third_harmonic_correction(A_state, gamma, dz)
+
             P_final_int = np.abs(A_state) ** 2
             if self.conserving_shock:
                 assert P_inst is not None and P_del is not None  # narrowed above
@@ -2213,6 +2453,16 @@ class SplitStepEngine:
             else:
                 P_final = self._nl_intensity(P_final_int, h_R_fft)
                 A = A_state * np.exp(0.5j * gamma * P_final * dz)
+        elif self.include_third_harmonic:
+            # No shock, but the harmonic source still needs the same symmetric
+            # placement against the exact Kerr/Raman phase it cannot enter:
+            # half phase, source RK4, trailing half phase.
+            A_state = np.asarray(
+                A * np.exp(0.5j * gamma * P_NL * dz), dtype=complex
+            )
+            A_state = self._third_harmonic_correction(A_state, gamma, dz)
+            P_final = self._nl_intensity(np.abs(A_state) ** 2, h_R_fft)
+            A = A_state * np.exp(0.5j * gamma * P_final * dz)
         else:
             # Exact (unitary) Kerr/Raman phase rotation.
             if self.conserving_shock:
@@ -2511,6 +2761,12 @@ class SplitStepEngine:
                 rhs = rhs + self.grid.ifft(
                     (1j * gamma * tau * self.grid.w) * self.grid.fft(P_NL * A)
                 )
+        if self.include_third_harmonic:
+            # A pointwise functional of the current state (A³ times a fixed
+            # unit-modulus phase), so it is legitimate N(A) — the
+            # beta_tpa_pointwise precedent — and every exponential-integrator
+            # stage carries it with no separate sub-step.
+            rhs = rhs + self._third_harmonic_rhs(A, gamma)
         if self._three_photon_enabled:
             rhs = rhs + self._three_photon_rhs(A)
         if self._tpa_pointwise_enabled:
@@ -3182,9 +3438,14 @@ class SplitStepEngine:
         legitimately changes as the spectrum moves; without it, the unweighted
         energy is the invariant. Checking the wrong invariant produces false
         alarms on ordinary Raman+shock runs (a −14 % energy change with the
-        photon number constant to 1e-5 was the motivating case).
+        photon number constant to 1e-5 was the motivating case). With the
+        third-harmonic term armed the photon branch is skipped even when the
+        shock is on — see :func:`_conserves_photon_number`.
         """
-        if self.include_self_steepening:
+        if _conserves_photon_number(
+            include_self_steepening=self.include_self_steepening,
+            include_third_harmonic=self.include_third_harmonic,
+        ):
             if not self._photon_vs_z:
                 return
             p0 = self._photon_vs_z[0]
@@ -3324,6 +3585,28 @@ def _conservation_gate(
     if lossless:
         return "energy", _max_drift_pct(energy_series), []
     return "n/a (loss/gain/TPA/free-carrier run)", 0.0, [loss_note]
+
+
+def _conserves_photon_number(
+    *, include_self_steepening: bool, include_third_harmonic: bool
+) -> bool:
+    """Is the Blow & Wood (A5) photon number this run's invariant?
+
+    (A5) is the invariant of the **shock truncation** (``τ_shock = 1/ω₀``
+    discards ``(∂/∂ω)(n_cR/N)``, their p. 2673). The third-harmonic term
+    changes the invariant: ``3hν → hν`` is energy-conserving and
+    photon-non-conserving, the mirror image of Raman, which is
+    photon-conserving and energy-non-conserving (their p. 2667). With the
+    harmonic armed the unweighted energy is the invariant to judge the scheme
+    by — even when the shock term is *also* on — so the gate must not apply
+    (A5) there, or it would report a physical exchange as a conservation
+    failure. ``photon_number_vs_z`` stays recorded as a diagnostic that is
+    expected to drift.
+
+    One predicate for every guard site so their verdicts cannot disagree
+    (the ``_absorption_is_active`` pattern).
+    """
+    return bool(include_self_steepening and not include_third_harmonic)
 
 
 def _absorption_is_active(
@@ -3567,6 +3850,17 @@ class GNLSESolver:
         settable, default ``1/ω₀``). ``False`` by default; laserfun's
         ``NLSE`` uses ``shock=True`` by default — set ``True`` when comparing
         against laserfun or reproducing Dudley-style supercontinuum demos.
+    include_third_harmonic : bool
+        Include the opt-in third-harmonic (GNEE) source term. Default ``False``.
+
+        Adds ``iγ(1 + iτ_shock ∂_t)[(1−f_R)·⅓·A³·e^{−2iω₀t}]`` (Genty,
+        Kinsler, Kibler & Dudley, *Opt. Express* **15**, 5382 (2007), Eq. (4),
+        p. 5385) at ``Ω = +2ω₀``, i.e. ``λ₀/3``. The grid must carry
+        ``Ω_max ≥ 2ω₀ + 3·Ω_edge`` or construction raises (see
+        :meth:`SplitStepEngine._validate_third_harmonic_grid`); refused with
+        ``conserving_shock`` and with ``gamma_omega``. See
+        :class:`SplitStepEngine` for the operator, the ``⅓`` coefficient and
+        the conservation semantics (energy, not the (A5) photon number).
     include_tpa : bool
         Include two-photon absorption (legacy spatially-averaged model).
         Default False.
@@ -3630,6 +3924,7 @@ class GNLSESolver:
         betas: NDArray | None = None,
         include_raman: bool | None = None,
         include_self_steepening: bool = False,
+        include_third_harmonic: bool = False,
         include_tpa: bool = False,
         include_free_carriers: bool = False,
         beta_tpa_pointwise: bool = False,
@@ -3679,6 +3974,7 @@ class GNLSESolver:
                 "include_raman=False."
             )
         self.include_self_steepening = include_self_steepening
+        self.include_third_harmonic = bool(include_third_harmonic)
         self.include_tpa = include_tpa
         self.include_free_carriers = include_free_carriers
         self.beta_tpa_pointwise = bool(beta_tpa_pointwise)
@@ -3736,6 +4032,7 @@ class GNLSESolver:
             betas=self.betas,
             include_raman=self.include_raman,
             include_self_steepening=self.include_self_steepening,
+            include_third_harmonic=self.include_third_harmonic,
             include_tpa=self.include_tpa,
             include_free_carriers=self.include_free_carriers,
             beta_tpa_pointwise=self.beta_tpa_pointwise,
@@ -3901,7 +4198,11 @@ class GNLSESolver:
             beta_tpa_pointwise=self.beta_tpa_pointwise
             and self.fiber.beta_tpa_engine > 0.0,
         )
-        invariant_undefined = self.include_self_steepening and (
+        photon_invariant = _conserves_photon_number(
+            include_self_steepening=self.include_self_steepening,
+            include_third_harmonic=self.include_third_harmonic,
+        )
+        invariant_undefined = photon_invariant and (
             float(self.pulse.grid.omega_max) >= float(self.pulse.central_frequency)
         )
         invariant, drift, notes = _conservation_gate(
@@ -3909,7 +4210,7 @@ class GNLSESolver:
             invariant_undefined=invariant_undefined,
             energy_series=self.energy_vs_z,
             photon_series=(
-                self.photon_number_vs_z if self.include_self_steepening else None
+                self.photon_number_vs_z if photon_invariant else None
             ),
         )
         if self.step_size is None:
@@ -4092,7 +4393,11 @@ class GNLSESolver:
             # photon number, not the unweighted energy (which Raman
             # scattering legitimately changes): converge on the invariant.
             photon_drift: float | None = None
-            if self.include_self_steepening:
+            photon_invariant = _conserves_photon_number(
+                include_self_steepening=self.include_self_steepening,
+                include_third_harmonic=self.include_third_harmonic,
+            )
+            if photon_invariant:
                 try:
                     phot = np.asarray(self.photon_number_vs_z, dtype=float)
                 except RuntimeError:
@@ -4107,7 +4412,7 @@ class GNLSESolver:
                 if photon_drift is not None
                 else (
                     "n/a (A5 undefined: shock samples ω ≤ 0)"
-                    if self.include_self_steepening
+                    if photon_invariant
                     else "energy"
                 )
             )

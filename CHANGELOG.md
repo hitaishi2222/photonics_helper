@@ -11,6 +11,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`include_third_harmonic` — the opt-in third-harmonic (GNEE) term** on
+  `SplitStepEngine` and `GNLSESolver`
+  (`openspec/changes/add-gnlse-third-harmonic-term`). Adds
+  `iγ(1 + iτ_shock ∂_t)[(1−f_R)·⅓·A³·e^{−2iω₀t}]` to the nonlinear RHS at
+  `Ω = +2ω₀` (i.e. `λ₀/3`, blue side) — the `U³` term of Genty, Kinsler,
+  Kibler & Dudley, *Opt. Express* **15**, 5382 (2007), **Eq. (4), p. 5385**,
+  whose printed coefficient is `⅓`. That `⅓` is re-derived in
+  `THG_KERR_RATIO` from `E³ ⊃ ⅛A³e^{−3iω₀t} + ⅜A²A*e^{−iω₀t}`; the `½` some
+  restatements carry drops the `⅛A²A*` cross-term and under-states the Kerr
+  coefficient by 3/2. Every scheme carries the term — an explicit RK4
+  correction beside the shock one for `strang`/`yoshida4` (with its own
+  substep control), part of `N(A)` for `etdrk4`/`rk4ip` — and the exact shock
+  symbol gives `1 + 2ω₀τ = 3 = ω/ω₀` at the harmonic with no special case.
+
+  **Grid:** construction raises unless `Ω_max ≥ 2ω₀ + 3·Ω_edge(input)` (the
+  source is `𝔉{A³}` shifted by `−2ω₀`, so its half-width is at least three
+  times the input's); the message names the `N`/`Tmax` that satisfy it. No
+  opt-out: an aliased source is a wrong number, not a degraded sample. Note
+  this is disjoint from the shock grid's `Ω_max < ω₀`, so a run with both
+  terms needs `allow_out_of_band_shock=True`.
+
+  **Refused** with `conserving_shock=True` (the pcGNLSE arms are real phases;
+  the harmonic is a complex source) and with an active `gamma_omega` (the
+  symmetrised `√γ(Ω)` ordering is derived for a phase). Warns, applying
+  nothing, when `γ == 0`.
+
+  **Conservation semantics.** `3hν → hν` conserves energy and not photons, so
+  with the term armed the drift gate judges the unweighted energy
+  (`_conserves_photon_number`) even with the shock on, and
+  `photon_number_vs_z` is a diagnostic that cannot exist on a harmonic grid at
+  all (`Ω_max ≥ 2ω₀` always samples `ω ≤ 0`). **Caveat, measured and pinned:**
+  the published term is a one-way source with no Manley–Rowe partner at the
+  same order, so a *pulsed* run's `Σ|A|²` grows by the generated harmonic's
+  own energy (`∝ L²`; 6.9e-5 at 100 µm, 500 W, 50 fs). That drift is identical
+  across all four schemes and step sizes 30× apart, i.e. it is the equation's
+  property, and the energy branch of the gate will report it on pulsed
+  harmonic runs. The flag defaults to `False` and the flag-off path is pinned
+  bit-for-bit against the `fa2760f` output (`tests/fixtures/
+  gnlse_ref_fa2760f.npz`). Tests: `tests/test_gnlse_third_harmonic.py`.
+
 - **`beta_tpa_pointwise` — carrier-free two-photon absorption** on
   `SplitStepEngine` and `GNLSESolver` (`openspec/changes/add-pointwise-tpa-term`).
   Applies `−β_TPA/2·|A|²·A` with **no** carrier state: an exact per-sample
