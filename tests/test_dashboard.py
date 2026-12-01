@@ -165,3 +165,33 @@ def test_gnlse_viewer_bounds_an_oversized_run(monkeypatch):
     )
     out = stub.fn(1, 1550, 50, 1000, 0.1, -20.0, 0.01, False, 10**9)
     assert "between 1 and" in out.children
+
+
+@pytest.mark.parametrize(
+    ("wl_nm", "t0_fs", "needle"),
+    [
+        (1550, 0, "T₀ must be"),  # Envelope.field divides by T₀ → all-NaN
+        (0, 50, "Wavelength must be"),  # ω = 2πc/λ → division by zero
+    ],
+)
+def test_gnlse_viewer_rejects_undefined_pulse_fields(
+    monkeypatch, wl_nm, t0_fs, needle
+):
+    from dash import dcc, html
+
+    from photonics_helper import dashboard
+
+    monkeypatch.setattr(
+        dashboard, "_run_gnlse", lambda **kw: pytest.fail("must not run")
+    )
+    stub = _CaptureApp()
+    dashboard.register_gnlse_callbacks(
+        stub,
+        dcc=dcc,
+        html=html,
+        Input=lambda *a, **k: None,
+        Output=lambda *a, **k: None,
+        State=lambda *a, **k: None,
+    )
+    out = stub.fn(1, wl_nm, t0_fs, 1000, 0.1, -20.0, 0.01, False, 100)
+    assert needle in out.children

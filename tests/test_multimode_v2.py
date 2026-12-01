@@ -94,7 +94,7 @@ class TestPumpDepletion:
         grid = _grid()
         fiber = _fiber(5.0)
         eng = _engine(grid, fiber, [5.0, 0.05, 0.05], fwm_pump_depletion=True)
-        eng.propagate(250)
+        eng.propagate(250, nsaves=None)
         f0, f1, f2 = eng.fields_vs_z()
         zs = np.array([0.0, 2.0, 5.0])
         idx = [int(round(zz / 0.02)) for zz in zs]
@@ -188,8 +188,8 @@ class TestOverlapWeights:
             [2.0, 3.0],
             xpm_weights=np.ones((2, 2)),
         )
-        eng_a.propagate(200)
-        eng_b.propagate(200)
+        eng_a.propagate(200, nsaves=None)
+        eng_b.propagate(200, nsaves=None)
         a0, a1 = eng_a.fields_vs_z()
         b0, b1 = eng_b.fields_vs_z()
         assert np.allclose(a0, b0, atol=1e-12)
@@ -214,8 +214,8 @@ class TestOverlapWeights:
                         w[m, n, n, q] = 1.0
                         w[q, n, n, m] = 1.0
         eng_weight = _engine(grid, _fiber(5.0), peaks, fwm_weights=w)
-        eng_gate.propagate(250)
-        eng_weight.propagate(250)
+        eng_gate.propagate(250, nsaves=None)
+        eng_weight.propagate(250, nsaves=None)
         g0, _g1, g2 = eng_gate.fields_vs_z()
         w0, _w1, w2 = eng_weight.fields_vs_z()
         assert np.allclose(g0, w0, atol=1e-12)

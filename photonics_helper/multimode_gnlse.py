@@ -77,6 +77,7 @@ from photonics_helper.gnlse import (
     _SHOCK_TAYLOR_LIMIT,
     BetasUnit,
     FiberProfile,
+    Snapshotter,
     _enforce_shock_grid,
     _normalize_betas,
 )
@@ -1681,7 +1682,7 @@ class MultimodeSplitStepEngine:
         self,
         num_steps: int,
         *,
-        nsaves: int | None = None,
+        nsaves: int | None = 2,
         show_progress: bool = False,
     ) -> None:
         """Run the split-step propagation for ``num_steps`` steps.
@@ -1704,8 +1705,7 @@ class MultimodeSplitStepEngine:
 
         from photonics_helper.pulse import Wave
 
-        save_z = np.linspace(0.0, length, nsaves) if nsaves is not None else None
-        next_save_idx = 1 if nsaves is not None else None
+        snapshotter = Snapshotter(length, nsaves)
 
         if show_progress:
             try:
@@ -1755,22 +1755,6 @@ class MultimodeSplitStepEngine:
                     np.array([p[label] for label in self.power_l_labels], dtype=float)
                 )
 
-        def _maybe_save(current_z: float) -> None:
-            nonlocal next_save_idx
-            if save_z is None:
-                _snapshot(current_z)
-                return
-            assert next_save_idx is not None
-            # One snapshot per step even when the step spans several nominal
-            # save points: repeated fields at the same z are not a time series.
-            if next_save_idx < len(save_z) and current_z >= save_z[next_save_idx] - 1e-15:
-                while (
-                    next_save_idx < len(save_z)
-                    and save_z[next_save_idx] <= current_z + 1e-15
-                ):
-                    next_save_idx += 1
-                _snapshot(current_z)
-
         _snapshot(0.0)  # z = 0
 
         for step in step_iter:
@@ -1786,14 +1770,9 @@ class MultimodeSplitStepEngine:
             self.A = [self._linear_step(self.A[m], dz / 2, m) for m in range(self._n)]
             z = step * dz + dz
 
-            _maybe_save(z)
+            snapshotter.maybe(z, _snapshot)
 
-        if (
-            save_z is not None
-            and next_save_idx is not None
-            and next_save_idx < len(save_z)
-        ):
-            _snapshot(z)
+        snapshotter.flush(z, _snapshot)
 
         self._emit_energy_drift_warning()
 

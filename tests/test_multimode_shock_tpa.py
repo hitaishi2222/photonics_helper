@@ -105,7 +105,7 @@ def test_shock_photon_tracking():
         include_shock=True,
         step_size=Length(0.025, "m"),
     )
-    mm.propagate(20)
+    mm.propagate(20, nsaves=None)  # per-step photon ledger
     assert mm._photon_vs_z is not None and len(mm._photon_vs_z) > 2
     q0 = mm._photon_vs_z[0]
     assert all(abs(q - q0) / q0 < 0.02 for q in mm._photon_vs_z)

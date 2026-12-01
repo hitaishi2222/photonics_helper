@@ -139,6 +139,48 @@ def test_seed_tabulated_nk_validates_before_deleting(tmp_path):
     assert db.list_nk_sources("X") == ["shipped"]
 
 
+# ─── schema cache and central-n/k failure visibility ─────────────────────
+
+
+def test_replaced_database_file_is_reinitialised(tmp_path):
+    """A deleted/replaced DB must be migrated again, not trusted from the path."""
+    from photonics_helper.raman import RamanDatabase
+
+    path = tmp_path / "swap.db"
+    first = RamanDatabase(db_path=path)
+    first.add_material({"name": "Original"})
+    path.unlink()  # e.g. a rebuild or a re-copied data directory
+
+    reopened = RamanDatabase(db_path=path)
+    assert reopened.list_materials() == []  # rebuilt, not "no such table"
+    reopened.add_material({"name": "Rebuilt"})
+    assert reopened.list_materials() == ["Rebuilt"]
+
+
+def test_central_nk_reports_the_central_wavelength_value():
+    """The lookup indexes the interpolated grid, not the material table."""
+    from photonics_helper.core.data import _central_nk
+
+    gw = np.array([1.0, 1.5, 2.0, 2.5, 3.0])
+    gn = 1.0 + gw  # n(λ) = 1 + λ
+    gk = np.zeros_like(gw)
+    n, k = _central_nk(gw, gn, gk, 1.0, 3.0, 5)
+    assert n == pytest.approx(3.0, abs=1e-3)  # central λ = 2.0
+    assert k == pytest.approx(0.0)
+
+
+def test_central_nk_warns_on_a_table_it_cannot_interpolate():
+    """Broken data is announced with material/source, not silently blanked."""
+    from photonics_helper.core.data import _central_nk
+
+    empty = np.array([])
+    with pytest.warns(RuntimeWarning, match="dataset 'Broken'"):
+        result = _central_nk(
+            empty, empty, empty, 0.5, 1.5, 4, material="SiO2", source="Broken"
+        )
+    assert result == (None, None)
+
+
 # ─── nk uniqueness and partial material upsert (audit findings) ────────────
 
 
@@ -163,7 +205,7 @@ def test_duplicate_nk_rows_are_migrated_to_one_per_key(tmp_path):
 
     from photonics_helper.core import data as data_mod
 
-    data_mod._INITIALIZED_PATHS.discard(path.resolve())  # simulate a new process
+    data_mod._INITIALIZED_PATHS.clear()  # simulate a new process
     reopened = RamanDatabase(db_path=path)
     assert reopened.list_materials() == ["X"]  # first use runs the migration
 

@@ -1121,6 +1121,47 @@ def _enforce_shock_grid(
     return domain_ok
 
 
+class Snapshotter:
+    """Evenly spaced snapshot bookkeeping shared by every engine.
+
+    ``nsaves`` snapshots (including ``z=0`` and ``z=L``) are kept; ``None``
+    stores every step. When a step spans several nominal save points only one
+    snapshot is taken, at the z the field actually reached — repeated fields at
+    the same z are not a time series. The owning engine supplies ``capture(z)``
+    because only it knows how to build its own field object(s).
+    """
+
+    _TOL = 1e-15
+
+    def __init__(self, length: float, nsaves: int | None) -> None:
+        if nsaves is not None and nsaves < 2:
+            raise ValueError(f"nsaves must be >= 2, got {nsaves}")
+        self._save_z = None if nsaves is None else np.linspace(0.0, length, nsaves)
+        self._next = None if nsaves is None else 1
+
+    def maybe(self, z: float, capture: Callable[[float], None]) -> None:
+        """Capture at ``z`` when it has reached the next save point."""
+        if self._save_z is None:
+            capture(z)
+            return
+        assert self._next is not None
+        if self._next < len(self._save_z) and z >= self._save_z[self._next] - self._TOL:
+            while (
+                self._next < len(self._save_z)
+                and self._save_z[self._next] <= z + self._TOL
+            ):
+                self._next += 1
+            capture(z)
+
+    def flush(self, z: float, capture: Callable[[float], None]) -> None:
+        """Capture the end-of-run snapshot when the loop stopped short of L."""
+        if (
+            self._save_z is not None
+            and self._next is not None
+            and self._next < len(self._save_z)
+        ):
+            capture(z)
+
 
 # ---------------------------------------------------------------------------
 # SplitStepEngine
@@ -3225,6 +3266,8 @@ class SplitStepEngine:
         self.w3pa_spectral = 0.0
         self._w3pa_vs_z = [] if self._three_photon_enabled else None
 
+        snapshotter = Snapshotter(length, nsaves)
+
         pbar = None
         if show_progress:
             try:
@@ -3240,15 +3283,6 @@ class SplitStepEngine:
                 desc="GNLSE propagation",
                 bar_format="{l_bar}{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}]",
             )
-
-        if nsaves is not None:
-            if nsaves < 2:
-                raise ValueError(f"nsaves must be >= 2, got {nsaves}")
-            save_z = np.linspace(0.0, length, nsaves)
-            next_save_idx = 1
-        else:
-            save_z = None
-            next_save_idx = None
 
         def _append_snapshot(z_snap: float) -> None:
             wave = Wave(
@@ -3273,22 +3307,6 @@ class SplitStepEngine:
                 self._photon_vs_z.append(self._photon_number(self.A))
             if self._w3pa_vs_z is not None:
                 self._w3pa_vs_z.append(self.w3pa)
-
-        def _maybe_save(current_z: float) -> None:
-            nonlocal next_save_idx
-            if save_z is None:
-                _append_snapshot(current_z)
-                return
-            assert next_save_idx is not None
-            # One snapshot per step even when the step spans several nominal
-            # save points: repeated fields at the same z are not a time series.
-            if next_save_idx < len(save_z) and current_z >= save_z[next_save_idx] - 1e-15:
-                while (
-                    next_save_idx < len(save_z)
-                    and save_z[next_save_idx] <= current_z + 1e-15
-                ):
-                    next_save_idx += 1
-                _append_snapshot(current_z)
 
         # Store initial pulse (via _append_snapshot so a field supplied through
         # Wave.with_field / an arbitrary array is preserved in evolution[0]).
@@ -3377,7 +3395,7 @@ class SplitStepEngine:
             z = z_new
             self._current_z = z
 
-            _maybe_save(z)
+            snapshotter.maybe(z, _append_snapshot)
 
             if pbar is not None:
                 pbar.update(dz)
@@ -3387,12 +3405,7 @@ class SplitStepEngine:
                     refresh=False,
                 )
 
-        if (
-            save_z is not None
-            and next_save_idx is not None
-            and next_save_idx < len(save_z)
-        ):
-            _append_snapshot(z)
+        snapshotter.flush(z, _append_snapshot)
 
         if pbar is not None:
             # Cosmetic: fill the bar to 100% if we stopped early via z_tol.

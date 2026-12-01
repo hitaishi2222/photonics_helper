@@ -441,6 +441,15 @@ def backend_name() -> str:
     return "numpy.fft (fallback)"
 
 
+def active_backend() -> str | None:
+    """Key of the backend in use: ``fftw``, ``scipy``, ``numpy`` or ``cupy``.
+
+    ``None`` before the first selection. Pair with :func:`set_backend` to pin a
+    backend for a block of work and restore the caller's choice afterwards.
+    """
+    return _active_name
+
+
 def fft(A) -> np.ndarray:
     """Shifted forward FFT — identical to ``np.fft.fftshift(np.fft.fft(np.fft.ifftshift(A)))``.
 

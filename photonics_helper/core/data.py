@@ -22,6 +22,7 @@ clean.
 from __future__ import annotations
 
 import sqlite3
+import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, overload
 
@@ -41,10 +42,11 @@ _INSERT_PHONON_MODE_SQL = """
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
-#: Resolved paths whose schema is already current in this process. Prevents
-#: every new handle (``RamanSpec.nk``, ``material()``, ``from_database``) from
-#: re-running the schema inspection.
-_INITIALIZED_PATHS: set[Path] = set()
+#: ``(resolved path, mtime_ns, size)`` of database files whose schema is
+#: already current in this process. Prevents every new handle (``RamanSpec.nk``,
+#: ``material()``, ``from_database``) from re-running the schema inspection,
+#: while still noticing a file that was rebuilt or replaced in place.
+_INITIALIZED_PATHS: set[tuple[Path, int, int]] = set()
 
 # Default/sentinel licences per data table. The sentinels point at the row's
 # citation column rather than asserting a blanket licence for literature data;
@@ -61,7 +63,14 @@ _LICENSE_DEFAULTS: dict[str, str] = {
 
 
 def _central_nk(
-    gw: NDArray, gn: NDArray, gk: NDArray, wl_min: float, wl_max: float, n_points: int
+    gw: NDArray,
+    gn: NDArray,
+    gk: NDArray,
+    wl_min: float,
+    wl_max: float,
+    n_points: int,
+    material: str = "",
+    source: str = "",
 ) -> tuple[float | None, float | None]:
     """Central-wavelength n/k by linear interpolation onto a fine grid.
 
@@ -79,9 +88,19 @@ def _central_nk(
         w = (grid - gw[lo]) / (gw[sel] - gw[lo])
         n_at = gn[lo] + w * (gn[sel] - gn[lo])
         k_at = gk[lo] + w * (gk[sel] - gk[lo])
-        idx = int(np.argmin(np.abs(gw - central)))
+        # The fine grid is the array n_at/k_at are evaluated on; taking the
+        # index from the (longer) material table indexed past their end.
+        idx = int(np.argmin(np.abs(grid - central)))
         return float(n_at[idx]), float(k_at[idx])
-    except Exception:
+    except (ValueError, IndexError) as exc:
+        # Only "this table cannot be interpolated"; anything else is a bug and
+        # must surface with its own traceback.
+        warnings.warn(
+            f"cannot interpolate central n/k for {material!r} dataset "
+            f"{source!r}: {exc}",
+            RuntimeWarning,
+            stacklevel=2,
+        )
         return None, None
 
 
@@ -142,17 +161,41 @@ class MaterialsDatabase:
         assert self.db_path is not None
         return self.db_path
 
-    def _ensure_initialized(self) -> None:
-        """Create/migrate the schema once per instance and per resolved path."""
+    def _signature(self) -> tuple[Path, int, int] | None:
+        """``(path, mtime_ns, size)``; ``None`` while the file does not exist."""
         path = self._path.resolve()
-        if getattr(self, "_initialized", False) or path in _INITIALIZED_PATHS:
-            object.__setattr__(self, "_initialized", True)
+        try:
+            stat = path.stat()
+        except OSError:
+            return None
+        return (path, stat.st_mtime_ns, stat.st_size)
+
+    def _ensure_initialized(self) -> None:
+        """Create/migrate the schema once per database *file*.
+
+        The cache key includes mtime and size, so a database rebuilt or
+        re-copied in place is inspected again instead of being trusted from a
+        stale path-only cache.
+        """
+        if getattr(self, "_initializing", False):
+            # _init_db -> _seed_if_empty -> _connect: do not recurse.
             return
-        # Set the flag before _init_db: the seeding path queries the database,
-        # and must not recurse back into this method.
+        signature = self._signature()
+        if getattr(self, "_initialized", False) and signature == getattr(
+            self, "_db_signature", None
+        ):
+            return
+        if signature is None or signature not in _INITIALIZED_PATHS:
+            object.__setattr__(self, "_initializing", True)
+            try:
+                self._init_db()
+            finally:
+                object.__setattr__(self, "_initializing", False)
+            signature = self._signature()
+            if signature is not None:
+                _INITIALIZED_PATHS.add(signature)
         object.__setattr__(self, "_initialized", True)
-        self._init_db()
-        _INITIALIZED_PATHS.add(path)
+        object.__setattr__(self, "_db_signature", signature)
 
     def _connect(self) -> sqlite3.Connection:
         """Open the database, initialising the schema on first use."""
@@ -1062,7 +1105,10 @@ class MaterialsDatabase:
                 n_central, k_central = None, None
             else:
                 gw, gn, gk, _gs = table
-                n_central, k_central = _central_nk(gw, gn, gk, wl_min, wl_max, n_points)
+                n_central, k_central = _central_nk(
+                    gw, gn, gk, wl_min, wl_max, n_points,
+                    material=material, source=source,
+                )
             summaries.append(
                 {
                     "material": material,

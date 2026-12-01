@@ -19,8 +19,10 @@ from photonics_helper.base import (
     AngularFrequencyArray,
     Frequency,
     FrequencyArray,
+    Length,
     Permeability,
     Permittivity,
+    Time,
     Wavelength,
     WavelengthArray,
     Wavenumber,
@@ -524,3 +526,35 @@ def test_wavenumber_array_from_meep_custom_base():
     np.testing.assert_allclose(
         wna.as_1_m, 2 * PI * np.array([1.0, 2.0]) / 2e-6, rtol=1e-10
     )
+
+
+# ─── arithmetic: what a bare number may and may not do ─────────────────────
+
+
+def test_bare_number_add_and_sub_are_refused():
+    """A number is SI, not the object's display unit: refuse the ambiguity."""
+    with pytest.raises(TypeError):
+        Length(1, "km") - 1  # would silently be 999 m
+    with pytest.raises(TypeError):
+        Wavelength(1550, "nm") + 1  # would silently add one metre
+    with pytest.raises(TypeError):
+        1 - Length(1, "m")
+
+
+def test_scaling_and_same_unit_arithmetic_still_work():
+    assert (Length(1, "km") * 2).as_m == pytest.approx(2000.0)
+    assert (2 * Length(1, "km")).as_m == pytest.approx(2000.0)
+    assert (Length(2, "km") / 2).as_m == pytest.approx(1000.0)
+    assert (Length(2, "km") - Length(1, "km")).as_m == pytest.approx(1000.0)
+    assert Length(2, "km") / Length(1, "km") == pytest.approx(2.0)
+
+
+def test_numpy_operands_stay_inside_the_array_classes():
+    """An ndarray operand must not turn the result into an object array."""
+    arr = WavelengthArray(np.array([500.0, 600.0]), "nm")
+    for doubled in (arr * np.array([2.0, 3.0]), np.array([2.0, 3.0]) * arr):
+        assert isinstance(doubled, WavelengthArray)
+        np.testing.assert_allclose(doubled.as_nm, [1000.0, 1800.0])
+    np.testing.assert_allclose((arr / np.float64(2.0)).as_nm, [250.0, 300.0])
+    with pytest.raises(TypeError):
+        Time(1, "fs") + np.array([2.0, 3.0])

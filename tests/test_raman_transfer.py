@@ -116,7 +116,7 @@ def test_mermelstein_fixture_loads_and_pins():
 
 def test_missing_fixture_raises_filenotfound():
     """Unknown fixture keys fail loudly (no silent empty benchmark)."""
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(FileNotFoundError, match="root=<checkout>"):
         load_benchmark("definitely_not_a_paper1999")
 
 

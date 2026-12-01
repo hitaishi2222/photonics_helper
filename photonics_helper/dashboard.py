@@ -269,10 +269,24 @@ def register_gnlse_callbacks(dash_app, *, dcc, html, Input, Output, State):
                 f"Length must be between 0 and {MAX_LENGTH_M} m (got {length_m}).",
                 style={"color": "#b00020", "padding": "8px"},
             )
+        # Defaults first, then the same guard style for the two fields whose
+        # zero makes the pulse undefined (T₀ divides the field, λ divides ω).
+        wl_nm = wl_nm if wl_nm is not None else 1550
+        t0_fs = t0_fs if t0_fs is not None else 50
+        if not 1 <= t0_fs <= 1e6:
+            return html.Div(
+                f"T₀ must be between 1 and 1e6 fs (got {t0_fs}).",
+                style={"color": "#b00020", "padding": "8px"},
+            )
+        if not 100 <= wl_nm <= 1e5:
+            return html.Div(
+                f"Wavelength must be between 100 and 100000 nm (got {wl_nm}).",
+                style={"color": "#b00020", "padding": "8px"},
+            )
         try:
             fig = _run_gnlse(
-                wl_nm=wl_nm if wl_nm is not None else 1550,
-                t0_fs=t0_fs if t0_fs is not None else 50,
+                wl_nm=wl_nm,
+                t0_fs=t0_fs,
                 p0_w=p0_w if p0_w is not None else 1000,
                 length_m=length_m,
                 beta2_ps2_km=beta2 if beta2 is not None else -20.0,

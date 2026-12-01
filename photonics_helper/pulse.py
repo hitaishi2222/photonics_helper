@@ -1820,6 +1820,8 @@ class Wave:
         ``w = w.with_field(f)`` work).
         """
         self._pulse_train_field = np.asarray(field)
+        # The cached spectrum belongs to the old field; drop it.
+        self.__dict__.pop("spectrum", None)
         return self
 
     @property

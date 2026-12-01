@@ -225,7 +225,7 @@ class TestInterModalFWMHeavy:
             )
         probe = MultimodeSplitStepEngine([_cw_wave(grid, peak)], fiber, np.array([0.0]))
         gamma = probe._gamma_v()
-        engine.propagate(250)
+        engine.propagate(250, nsaves=None)
         f0, f1, f2 = engine.fields_vs_z()
         zs = np.array([0.0, 2.0, 5.0])
         idx = [int(round(zz / 0.02)) for zz in zs]
@@ -336,6 +336,13 @@ class TestSignedAlphaAndSnapshots:
             channel_alpha=channel_alpha,
             step_size=Length(length / 7, "m"),
         )
+
+    def test_default_is_two_snapshots_like_the_scalar_engine(self):
+        engine = self._engine()
+        engine.propagate(7)
+        assert len(engine.evolution) == 2
+        engine.propagate(7, nsaves=None)  # the explicit all-step diagnostic
+        assert len(engine.evolution) == 8
 
     @pytest.mark.parametrize("alpha", [-2.0, 2.0])
     def test_alpha_is_a_signed_amplitude_factor(self, alpha):

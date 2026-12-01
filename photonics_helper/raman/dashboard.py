@@ -318,14 +318,17 @@ def register_callbacks(dash_app, *, dcc, html, Input, Output, State):
         Input("pump-wl-slider", "value"),
     )
     def _update_output(layer, material_name, fr_val, tau1_val, tau2_val, pump_wl_nm):
-        """Main callback: render the active layer visualization."""
-        import matplotlib
+        """Main callback: render the active layer visualization.
 
-        matplotlib.use("Agg")
+        Figures this callback builds itself use ``Figure`` + ``FigureCanvasAgg``:
+        pyplot is one process-global state machine, and ``matplotlib.use()``
+        here would also hijack the backend of an interactive host session.
+        """
         import base64
         from io import BytesIO
 
-        import matplotlib.pyplot as plt
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        from matplotlib.figure import Figure
 
         spec = RamanSpec.from_database(material_name)
         pump_wl = Wavelength(pump_wl_nm, "nm")
@@ -340,7 +343,9 @@ def register_callbacks(dash_app, *, dcc, html, Input, Output, State):
 
         if layer == "layer-1-material":
             # Layer 1: Material spectrum + phonons
-            fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
+            fig = Figure(figsize=(14, 5))
+            FigureCanvasAgg(fig)
+            ax1, ax2 = fig.subplots(1, 2)
             # Spectrum
             shift = np.linspace(-200, 800, 1000)
             center = spec.raman_shift_cm or 0
@@ -364,7 +369,7 @@ def register_callbacks(dash_app, *, dcc, html, Input, Output, State):
                 ax2.barh(["TO"], [spec.to_phonon_cm], color="red", alpha=0.7)
             ax2.set_xlabel("Wavenumber (cm⁻¹)")
             ax2.set_title("Phonon Modes")
-            plt.tight_layout()
+            fig.tight_layout()
             summary_lines.append(f"Q factor: {spec.quality_factor:.1f}")
             summary_lines.append(
                 f"Stokes @ {pump_wl_nm}nm: {spec.stokes_wavelength(pump_wl).as_nm:.1f} nm"
@@ -433,7 +438,9 @@ def register_callbacks(dash_app, *, dcc, html, Input, Output, State):
             summary_lines.append(comp.comparison_table())
 
         elif layer == "layer-7-nk":
-            fig, ax = plt.subplots()
+            fig = Figure()
+            FigureCanvasAgg(fig)
+            ax = fig.add_subplot()
             ax.text(
                 0.5,
                 0.5,
@@ -442,7 +449,7 @@ def register_callbacks(dash_app, *, dcc, html, Input, Output, State):
                 ha="center",
                 va="center",
                 transform=ax.transAxes,
-                textAlign="center",
+                multialignment="center",
             )
             ax.axis("off")
             summary_lines.append(
@@ -450,7 +457,9 @@ def register_callbacks(dash_app, *, dcc, html, Input, Output, State):
             )
 
         else:
-            fig, ax = plt.subplots()
+            fig = Figure()
+            FigureCanvasAgg(fig)
+            ax = fig.add_subplot()
             ax.text(
                 0.5,
                 0.5,
@@ -465,7 +474,11 @@ def register_callbacks(dash_app, *, dcc, html, Input, Output, State):
         buf = BytesIO()
         if hasattr(fig, "savefig"):
             fig.savefig(buf, format="png", dpi=120, bbox_inches="tight")  # type: ignore[union-attr]
-            plt.close(fig)  # type: ignore[arg-type]
+        # Figures returned by the library's matplotlib helpers are registered
+        # with pyplot; unregister this one so the registry cannot grow.
+        import matplotlib.pyplot as plt
+
+        plt.close(fig)  # type: ignore[arg-type]
         buf.seek(0)
         img_base64 = base64.b64encode(buf.read()).decode()
         img_html = html.Img(
@@ -533,29 +546,29 @@ def register_callbacks(dash_app, *, dcc, html, Input, Output, State):
         except ValueError as exc:
             return html.P(str(exc)), "\n".join(info_lines)
 
-        import matplotlib
-
-        matplotlib.use("Agg")
         import base64
         from io import BytesIO
 
-        import matplotlib.pyplot as plt
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        from matplotlib.figure import Figure
 
         wl = ri.wl.as_um
-        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+        fig = Figure(figsize=(12, 5))
+        FigureCanvasAgg(fig)
+        ax1, ax2 = fig.subplots(1, 2)
         ax1.plot(wl, ri.n)
         ax1.set_xlabel("Wavelength [μm]")
         ax1.set_ylabel("n(λ)")
-        ax1.title = f"{info.get('material', '?')} — {source}"
+        ax1.set_title(f"{info.get('material', '?')} — {source}")
         ax1.grid(True, alpha=0.3)
         ax2.plot(wl, ri.k)
         ax2.set_xlabel("Wavelength [μm]")
         ax2.set_ylabel("k(λ)")
         ax2.grid(True, alpha=0.3)
-        plt.tight_layout()
+        fig.tight_layout()
         buf = BytesIO()
         fig.savefig(buf, format="png", dpi=110, bbox_inches="tight")
-        plt.close(fig)
+        fig.clear()
         buf.seek(0)
         img_base64 = base64.b64encode(buf.read()).decode()
         return (

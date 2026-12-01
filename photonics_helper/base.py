@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from functools import cached_property
-from typing import ClassVar, Literal, Self
+from typing import Any, ClassVar, Literal, Self
 
 import numpy as np
 import scipy.constants as const
@@ -22,101 +22,59 @@ HBAR: float = const.hbar
 
 
 class ArithmeticMixin:
-    """Mixin providing arithmetic operations with int/float for unit classes.
+    """Arithmetic shared by the scalar and array unit classes.
 
-    Supports: obj * num, num * obj, obj + obj, obj + num, obj - obj, obj - num,
-    num - obj, obj / num, obj / obj (→ float), num / obj.
+    Well defined: ``obj * num``, ``num * obj``, ``obj / num``, ``obj / obj``,
+    ``num / obj`` and the same-class form of ``+ - * /``.
+
+    A bare number on either side of ``+``/``-`` is refused on purpose: it would
+    be added to the *internal SI* value, so ``Length(1, "km") - 1`` would be
+    999 m and ``Wavelength(1550, "nm") + 1`` would be +1 metre. Write the unit
+    explicitly (``+ Length(1, "m")``) instead.
     """
 
     _internal_unit: ClassVar[str] = ""
+    #: The stored value (scalar for the unit classes, array for the *Array ones).
+    value: Any
+    #: Let ``ndarray <op> unit`` defer to this class instead of building a
+    #: numpy object array of scalars (which drops the unit accessors).
+    __array_priority__ = 1000
+
+    def _accepts_scalar_or_elementwise(self, other) -> bool:
+        """True when ``self.value <op> other`` stays inside this class."""
+        if isinstance(other, (int, float, np.integer, np.floating)):
+            return True
+        # An ndarray operand only fits where the stored value is an array.
+        return isinstance(other, np.ndarray) and isinstance(self.value, np.ndarray)
 
     def __mul__(self, other):
-        if isinstance(other, (int, float)):
+        if self._accepts_scalar_or_elementwise(other):
             return self.__class__(self.value * other, self._internal_unit)
         return NotImplemented
 
-    def __rmul__(self, other):
-        return self.__mul__(other)
+    __rmul__ = __mul__
 
     def __add__(self, other):
         if isinstance(other, self.__class__):
             return self.__class__(self.value + other.value, self._internal_unit)
-        if isinstance(other, (int, float)):
-            return self.__class__(self.value + other, self._internal_unit)
         return NotImplemented
 
-    def __radd__(self, other):
-        return self.__add__(other)
+    __radd__ = __add__
 
     def __sub__(self, other):
         if isinstance(other, self.__class__):
             return self.__class__(self.value - other.value, self._internal_unit)
-        if isinstance(other, (int, float)):
-            return self.__class__(self.value - other, self._internal_unit)
-        return NotImplemented
-
-    def __rsub__(self, other):
-        if isinstance(other, (int, float)):
-            return self.__class__(other - self.value, self._internal_unit)
         return NotImplemented
 
     def __truediv__(self, other):
-        if isinstance(other, (int, float)):
+        if self._accepts_scalar_or_elementwise(other):
             return self.__class__(self.value / other, self._internal_unit)
         if isinstance(other, self.__class__):
             return self.value / other.value
         return NotImplemented
 
     def __rtruediv__(self, other):
-        if isinstance(other, (int, float)):
-            return self.__class__(other / self.value, self._internal_unit)
-        return NotImplemented
-
-
-class ArrayArithmeticMixin:
-    """Mixin providing arithmetic operations with int/float for unit array classes."""
-
-    _internal_unit: ClassVar[str] = ""
-
-    def __mul__(self, other):
-        if isinstance(other, (int, float)):
-            return self.__class__(self.value * other, self._internal_unit)
-        return NotImplemented
-
-    def __rmul__(self, other):
-        return self.__mul__(other)
-
-    def __add__(self, other):
-        if isinstance(other, self.__class__):
-            return self.__class__(self.value + other.value, self._internal_unit)
-        if isinstance(other, (int, float)):
-            return self.__class__(self.value + other, self._internal_unit)
-        return NotImplemented
-
-    def __radd__(self, other):
-        return self.__add__(other)
-
-    def __sub__(self, other):
-        if isinstance(other, self.__class__):
-            return self.__class__(self.value - other.value, self._internal_unit)
-        if isinstance(other, (int, float)):
-            return self.__class__(self.value - other, self._internal_unit)
-        return NotImplemented
-
-    def __rsub__(self, other):
-        if isinstance(other, (int, float)):
-            return self.__class__(other - self.value, self._internal_unit)
-        return NotImplemented
-
-    def __truediv__(self, other):
-        if isinstance(other, (int, float)):
-            return self.__class__(self.value / other, self._internal_unit)
-        if isinstance(other, self.__class__):
-            return self.value / other.value
-        return NotImplemented
-
-    def __rtruediv__(self, other):
-        if isinstance(other, (int, float)):
+        if self._accepts_scalar_or_elementwise(other):
             return self.__class__(other / self.value, self._internal_unit)
         return NotImplemented
 
@@ -937,7 +895,7 @@ class PeakPower(Power):
 
 
 @dataclass(config={"arbitrary_types_allowed": True})
-class WavelengthArray(ArrayArithmeticMixin):
+class WavelengthArray(ArithmeticMixin):
     """Array of wavelengths stored internally in meters."""
 
     _internal_unit: ClassVar[str] = "m"
@@ -1028,7 +986,7 @@ class WavelengthArray(ArrayArithmeticMixin):
 
 
 @dataclass(config={"arbitrary_types_allowed": True})
-class FrequencyArray(ArrayArithmeticMixin):
+class FrequencyArray(ArithmeticMixin):
     """Array of frequencies stored internally in Hz."""
 
     _internal_unit: ClassVar[str] = "Hz"
@@ -1107,7 +1065,7 @@ class FrequencyArray(ArrayArithmeticMixin):
 
 
 @dataclass(config={"arbitrary_types_allowed": True})
-class AngularFrequencyArray(ArrayArithmeticMixin):
+class AngularFrequencyArray(ArithmeticMixin):
     """Array of angular frequencies stored internally in rad/s."""
 
     _internal_unit: ClassVar[str] = "rad/s"
@@ -1188,7 +1146,7 @@ class AngularFrequencyArray(ArrayArithmeticMixin):
 
 
 @dataclass(config={"arbitrary_types_allowed": True})
-class WavenumberArray(ArrayArithmeticMixin):
+class WavenumberArray(ArithmeticMixin):
     """Array of wavenumbers stored internally in 1/m."""
 
     _internal_unit: ClassVar[str] = "1/m"

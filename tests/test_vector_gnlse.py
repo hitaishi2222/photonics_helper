@@ -325,7 +325,7 @@ class TestCoherentFWM:
                 delta_beta=dbeta,
                 step_size=Length(0.04, "m"),
             )
-        engine.propagate(500)
+        engine.propagate(500, nsaves=None)
         ay_eng = np.abs(engine.fields_vs_z()[1][:, 0])
         zs = np.array([0.0, 5.0, 10.0, 20.0])
         dense = self._dense_reference(length, dbeta, zs, gamma, np.sqrt(peak), ay0)
@@ -391,6 +391,15 @@ def _vector_engine(engine_cls, grid, fiber, dz, seed: int = 0):
 
 
 class TestSignedAlphaAndSnapshots:
+    @pytest.mark.parametrize("engine_cls", [VectorSplitStepEngine, RandomBirefringenceEngine])
+    def test_default_is_two_snapshots_like_the_scalar_engine(self, engine_cls):
+        grid = _grid()
+        engine = _vector_engine(engine_cls, grid, _fiber(0.07), 0.01)
+        engine.propagate(7)
+        assert len(engine.evolution_x) == len(engine.evolution_y) == 2
+        engine.propagate(7, nsaves=None)  # the explicit all-step diagnostic
+        assert len(engine.evolution_x) == 8
+
     @pytest.mark.parametrize("engine_cls", [VectorSplitStepEngine, RandomBirefringenceEngine])
     @pytest.mark.parametrize("alpha", [-2.0, 2.0])
     def test_alpha_is_a_signed_amplitude_factor(self, engine_cls, alpha):

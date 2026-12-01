@@ -55,6 +55,7 @@ from photonics_helper.base import Length
 from photonics_helper.gnlse import (
     BetasUnit,
     FiberProfile,
+    Snapshotter,
     _delayed_h_R,
     _normalize_betas,
     _raman_polarization,
@@ -409,7 +410,7 @@ class VectorSplitStepEngine:
         self,
         num_steps: int,
         *,
-        nsaves: int | None = None,
+        nsaves: int | None = 2,
         show_progress: bool = False,
     ) -> None:
         """Run the coupled split-step propagation for ``num_steps`` steps.
@@ -431,8 +432,7 @@ class VectorSplitStepEngine:
             dz = length / num_steps
             n_steps = num_steps
 
-        save_z = np.linspace(0.0, length, nsaves) if nsaves is not None else None
-        next_save_idx = 1 if nsaves is not None else None
+        snapshotter = Snapshotter(length, nsaves)
 
         if show_progress:
             try:
@@ -484,22 +484,6 @@ class VectorSplitStepEngine:
             )
             self._energy_vs_z.append(total)
 
-        def _maybe_save(current_z: float) -> None:
-            nonlocal next_save_idx
-            if save_z is None:
-                _snapshot(current_z)
-                return
-            assert next_save_idx is not None
-            # One snapshot per step even when the step spans several nominal
-            # save points: repeated fields at the same z are not a time series.
-            if next_save_idx < len(save_z) and current_z >= save_z[next_save_idx] - 1e-15:
-                while (
-                    next_save_idx < len(save_z)
-                    and save_z[next_save_idx] <= current_z + 1e-15
-                ):
-                    next_save_idx += 1
-                _snapshot(current_z)
-
         _snapshot(0.0)  # z = 0
 
         for step in step_iter:
@@ -520,14 +504,9 @@ class VectorSplitStepEngine:
             )
             z = step * dz + dz
 
-            _maybe_save(z)
+            snapshotter.maybe(z, _snapshot)
 
-        if (
-            save_z is not None
-            and next_save_idx is not None
-            and next_save_idx < len(save_z)
-        ):
-            _snapshot(z)
+        snapshotter.flush(z, _snapshot)
 
         e0, e1 = self._energy_vs_z[0], self._energy_vs_z[-1]
         if e0 > 0.0 and self.fiber.alpha == 0.0:
@@ -664,7 +643,7 @@ class RandomBirefringenceEngine(VectorSplitStepEngine):
         self,
         num_steps: int,
         *,
-        nsaves: int | None = None,
+        nsaves: int | None = 2,
         show_progress: bool = False,
     ) -> None:
         """Randomly rotated propagation: same signature as the base
@@ -683,8 +662,7 @@ class RandomBirefringenceEngine(VectorSplitStepEngine):
             n_steps = num_steps
             dz = length / num_steps
 
-        save_z = np.linspace(0.0, length, nsaves) if nsaves is not None else None
-        next_save_idx = 1 if nsaves is not None else None
+        snapshotter = Snapshotter(length, nsaves)
 
         if show_progress:
             try:
@@ -736,20 +714,6 @@ class RandomBirefringenceEngine(VectorSplitStepEngine):
                 )
             )
 
-        def _maybe_save(current_z: float) -> None:
-            nonlocal next_save_idx
-            if save_z is None:
-                _snapshot(current_z)
-                return
-            assert next_save_idx is not None
-            if next_save_idx < len(save_z) and current_z >= save_z[next_save_idx] - 1e-15:
-                while (
-                    next_save_idx < len(save_z)
-                    and save_z[next_save_idx] <= current_z + 1e-15
-                ):
-                    next_save_idx += 1
-                _snapshot(current_z)
-
         _snapshot(0.0)
 
         for step in step_iter:
@@ -790,14 +754,9 @@ class RandomBirefringenceEngine(VectorSplitStepEngine):
 
             z = step * dz + dz
 
-            _maybe_save(z)
+            snapshotter.maybe(z, _snapshot)
 
-        if (
-            save_z is not None
-            and next_save_idx is not None
-            and next_save_idx < len(save_z)
-        ):
-            _snapshot(z)
+        snapshotter.flush(z, _snapshot)
 
         e0, e1 = self._energy_vs_z[0], self._energy_vs_z[-1]
         if e0 > 0.0 and self.fiber.alpha == 0.0:

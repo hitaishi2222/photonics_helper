@@ -1953,7 +1953,9 @@ def load_benchmark(key: str, root: Path | None = None) -> BenchmarkFixture:
         Paper key, matching the directory name under ``benchmarks/raman_noise/``, for
         example ``"mermelstein2003"``.
     root
-        Repository root. Defaults to the package's parent directory.
+        Repository root. Defaults to the package's parent directory — correct
+        in a source checkout, not in an installed wheel (the ``benchmarks/``
+        tree is repository-only). Pass ``root=<checkout>`` there.
 
     Returns
     -------
@@ -1971,8 +1973,10 @@ def load_benchmark(key: str, root: Path | None = None) -> BenchmarkFixture:
     path = base / "benchmarks" / "raman_noise" / key / "fixture.json"
     if not path.is_file():
         raise FileNotFoundError(
-            f"Raman noise benchmark {key!r} not found at {path}. Expected one of the "
-            f"fixture directories under benchmarks/raman_noise/."
+            f"Raman noise benchmark {key!r} not found at {path}. The fixture tree "
+            "ships with the source checkout, not the installed wheel; pass "
+            "root=<checkout> when running from an installed package. Expected one "
+            "of the fixture directories under benchmarks/raman_noise/."
         )
     data = json.loads(path.read_text(encoding="utf-8"))
 

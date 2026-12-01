@@ -457,16 +457,36 @@ def test_raman_bracket_scales_the_harmonic_by_one_minus_fR():
 # --------------------------------------------------------------------------
 
 
+@pytest.fixture
+def numpy_fft_backend():
+    """The reference was recorded on ``numpy.fft``.
+
+    Backends agree only to ~1e-14 (``_fftw`` module docstring), so a
+    bit-identical comparison has to name the backend it was recorded on. Pin it
+    here and restore the caller's choice afterwards.
+    """
+    from photonics_helper import _fftw
+
+    previous = _fftw.active_backend()
+    _fftw.set_backend("numpy")
+    try:
+        yield
+    finally:
+        _fftw.set_backend(previous)
+
+
 @pytest.mark.parametrize("name", sorted(_gnlse_ref_decks.DECKS))
-def test_limit_flag_off_is_bit_identical_to_the_recorded_reference(name):
+def test_limit_flag_off_is_bit_identical_to_the_recorded_reference(
+    name, numpy_fft_backend
+):
     """Flag off ⇒ bit-for-bit the pre-change output, not merely "close".
 
     ``tests/fixtures/gnlse_ref_fa2760f.npz`` was recorded from the pristine
-    0.1.12 install (``site-packages/photonics_helper``, byte-identical to
-    ``fa2760f``) using these same deck builders in
-    ``tests/_gnlse_ref_decks.py``. ``np.array_equal`` is the assertion on
+    ``fa2760f`` source (a checkout of the commit before the third-harmonic
+    term) with ``PHOTONICS_FFT_BACKEND=numpy``, using these same deck builders
+    in ``tests/_gnlse_ref_decks.py``. ``np.array_equal`` is the assertion on
     purpose: a tolerance here would hide exactly the leak this test exists to
-    catch.
+    catch, and pinning the backend keeps the CI leg without ``pyfftw`` green.
     """
     reference = np.load(FIXTURE)
     engine, steps = _gnlse_ref_decks.DECKS[name]()

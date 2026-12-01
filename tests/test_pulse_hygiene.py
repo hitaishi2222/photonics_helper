@@ -30,6 +30,23 @@ def test_with_field_sets_envelope_field():
     np.testing.assert_allclose(wave.envelope_field, custom)
 
 
+def test_with_field_invalidates_the_cached_spectrum():
+    """A field override must not leave the old spectrum behind."""
+    grid = _grid()
+    wave = Wave(
+        grid=grid,
+        envelope=Envelope(
+            shape="gaussian", peak_amplitude=1.0, pulse_width=Time(50e-15, "s")
+        ),
+        central_wavelength=Wavelength(1550, "nm"),
+    )
+    stale = np.array(wave.spectrum)
+    custom = 3.0 * np.exp(-((grid.t / 1e-13) ** 2)).astype(complex)
+    wave.with_field(custom)
+    np.testing.assert_allclose(wave.spectrum, grid.fft(custom))
+    assert not np.array_equal(np.asarray(wave.spectrum), stale)
+
+
 def test_pulse_train_uses_first_class_field():
     grid = _grid(N=2**12, Tmax=40e-12)
     env = Envelope(shape="gaussian", peak_amplitude=1.0, pulse_width=Time(50e-15, "s"))
