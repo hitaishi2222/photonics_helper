@@ -193,3 +193,22 @@ def test_noise_docs_name_only_importable_sources():
     assert {"opm_noise_field", "add_opm_noise"} <= named
     assert "raman_noise_field" in named
     assert "ℏω/2" in text
+
+
+# ─── coherence_g12 input contract (GAPS U2) ─────────────────────────────────
+
+
+def test_coherence_g12_rejects_power_spectra():
+    """A real non-negative array is power, not a field: no phase to be coherent."""
+    rng = np.random.default_rng(0)
+    power = rng.random((8, 32))  # stands in for solver.spectra_vs_z rows
+    with pytest.raises(ValueError, match="complex field spectra"):
+        coherence_g12(power)
+    with pytest.raises(ValueError, match="complex field spectra"):
+        coherence_g12(np.abs(rng.normal(size=(8, 32))))  # |A_w|
+
+
+def test_coherence_g12_still_accepts_a_complex_field():
+    """A complex-typed field is accepted even when its imaginary part is zero."""
+    field = np.ones((4, 16), dtype=complex)
+    np.testing.assert_allclose(coherence_g12(field), 1.0)

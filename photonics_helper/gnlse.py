@@ -3218,6 +3218,11 @@ class SplitStepEngine:
         nsaves : int, optional
             Number of evenly spaced snapshots to retain along ``z`` (including
             ``z=0`` and ``z=L``); default 2 keeps peak memory flat in step count.
+            Storage only: it changes no step and no spectrum, but it is the sole
+            source of the z axis — with 2 the axis is the input and exit only,
+            so a z–λ map drawn from it is a straight interpolation between them.
+            Pass >= 101 (one slice per step of a 100-step run) for an evolution
+            figure; the spectral-evolution helpers warn below 3 slices.
             ``None`` is the expensive diagnostic that stores every step (measured
             1016 MB at 2000 steps, 1777 MB at 4000, 3278 MB at 8000). Use ~200
             for contour plots, as in laserfun's ``NLSE(..., nsaves=200)``.
@@ -3516,7 +3521,17 @@ class SplitStepEngine:
 
     @property
     def spectra_vs_z(self) -> tuple[NDArray, NDArray]:
-        """Tuple of (frequency array, spectra at each step)."""
+        """Saved spectra: ``(Omega, psd)`` with ``psd[i] = |A_w|^2`` at ``z[i]``.
+
+        ``Omega`` is the **offset** angular frequency ``w - w0`` in the grid's
+        FFT order (``grid.w``, not fftshifted, not absolute); add
+        :attr:`omega0` for the physical frequency. ``psd`` has shape
+        ``(n_saves, N)`` and is a **power spectral density**, not an amplitude:
+        a dB axis is ``10*log10(psd / psd.max())``, so squaring the array again
+        doubles every power dB. ``n_saves`` is the ``nsaves`` passed to
+        ``propagate`` (default 2: input and exit only). Parseval closes
+        ``sum(psd * dw / 2pi)`` on ``sum(|A|^2 * dt)``.
+        """
         if self._spectra_vs_z is None:
             raise RuntimeError("Call propagate() first.")
         return self._spectra_vs_z
@@ -4079,6 +4094,11 @@ class GNLSESolver:
 
         Parameters
         ----------
+        nsaves : int, optional
+            Snapshots retained along ``z`` (see
+            :meth:`SplitStepEngine.propagate`). Storage only — no step and no
+            spectrum changes. The default 2 keeps the input and exit spectra
+            only; an evolution figure needs >= 101 slices.
         verify : bool
             If True, run :meth:`verify_convergence` after propagating and
             print its table (a second, finer propagation; roughly doubles the
@@ -4291,6 +4311,13 @@ class GNLSESolver:
           photon number instead (``report["drift_metric"] == "photon"``
           and ``report["photon_drift"]`` carries the checked value, while
           ``report["drift"]`` keeps the raw energy drift for inspection);
+          that applies to lossless runs only. A run with an absorption
+          operator armed (``alpha``/``alpha_fn``, ``alpha_w``, ``include_tpa``
+          with a nonzero ``sigma_tpa``, free carriers, three-photon
+          ``alpha_3``, or pointwise ``beta_tpa``) reports
+          ``drift_metric="n/a"`` and ``drift=0`` — (A5) and the unweighted
+          energy are both non-invariants there — and converges on the edges
+          alone, exactly as ``verify_convergence``'s conservation gate does;
         - **edges**: energy fraction in the outer 5% of the time window at
           the output ≤ ``edge_tol`` — a direct wrap-around detector.
 
@@ -4306,13 +4333,14 @@ class GNLSESolver:
         published grid the flag exists to reproduce. The (A5) photon number is
         then undefined, ``report["invariant"]`` says so
         (``"n/a (A5 undefined: shock samples ω ≤ 0)"``) and ``drift_metric``
-        falls back to the unweighted energy — which self-steepening does not
-        conserve, so read that round's ``converged`` as "edges are clean", not
+        falls back to the unweighted energy — or to ``"n/a"`` if the run also
+        absorbs — so read that round's ``converged`` as "edges are clean", not
         "conservation passed".
 
         Returns a report dict
-        with ``converged``, ``steps``, ``rounds``, ``drift``, ``edge_frac``,
-        ``invariant`` and ``widened``. Warns instead of raising when
+        with ``converged``, ``steps``, ``rounds``, ``drift``, ``photon_drift``,
+        ``drift_metric`` (``"photon"``, ``"energy"`` or ``"n/a"``),
+        ``edge_frac``, ``invariant`` and ``widened``. Warns instead of raising when
         ``max_rounds`` is exhausted, so a long run's data is never thrown away.
         """
         from photonics_helper.core.grids import TemporalGrid
@@ -4410,7 +4438,11 @@ class GNLSESolver:
                 include_self_steepening=self.include_self_steepening,
                 include_third_harmonic=self.include_third_harmonic,
             )
-            if photon_invariant:
+            # (A5) is conserved by the *lossless* shock truncation only: with
+            # absorption armed its physical decay (1 - exp(-alpha L)) is not a
+            # conservation failure, so judge the edges alone -- the same call
+            # _conservation_gate makes in both verify_convergence paths.
+            if photon_invariant and lossless:
                 try:
                     phot = np.asarray(self.photon_number_vs_z, dtype=float)
                 except RuntimeError:
@@ -4420,15 +4452,18 @@ class GNLSESolver:
                         abs(phot[-1] - phot[0]) / max(phot[0], 1e-300)
                     )
             metric = photon_drift if photon_drift is not None else drift
-            invariant = (
-                "photon (A5)"
-                if photon_drift is not None
-                else (
-                    "n/a (A5 undefined: shock samples ω ≤ 0)"
-                    if photon_invariant
-                    else "energy"
-                )
-            )
+            if photon_drift is not None:
+                invariant = "photon (A5)"
+                drift_metric = "photon"
+            elif not lossless:
+                invariant = "n/a (loss/gain/TPA/free-carrier run)"
+                drift_metric = "n/a"
+            elif photon_invariant:
+                invariant = "n/a (A5 undefined: shock samples ω ≤ 0)"
+                drift_metric = "energy"
+            else:
+                invariant = "energy"
+                drift_metric = "energy"
             final_A = np.asarray(self._evolution[-1].envelope_field)
             edge_n = max(1, int(0.05 * final_A.shape[0]))
             edge_frac = float(
@@ -4444,9 +4479,7 @@ class GNLSESolver:
                 "rounds": _round + 1,
                 "drift": drift,
                 "photon_drift": photon_drift,
-                "drift_metric": "photon"
-                if photon_drift is not None
-                else "energy",
+                "drift_metric": drift_metric,
                 "invariant": invariant,
                 "edge_frac": edge_frac,
                 "widened": widened,
@@ -4483,7 +4516,7 @@ class GNLSESolver:
                 steps = min(steps * 2, max_steps)
         warnings.warn(
             f"propagate_auto: not converged after {report.get('rounds', max_rounds)} round(s) "
-            f"({report.get('drift_metric', 'energy')}_drift="
+            f"({report.get('invariant', 'energy')}: drift="
             f"{(report.get('photon_drift') if report.get('photon_drift') is not None else report.get('drift', float('nan'))):.3g}, "
             f"edge_frac={report.get('edge_frac', float('nan')):.2g}); "
             "results kept — refine manually.",
@@ -4620,7 +4653,17 @@ class GNLSESolver:
 
     @property
     def spectra_vs_z(self) -> tuple[NDArray, NDArray]:
-        """Tuple of (frequency array, spectra at each step)."""
+        """Saved spectra: ``(Omega, psd)`` with ``psd[i] = |A_w|^2`` at ``z[i]``.
+
+        ``Omega`` is the **offset** angular frequency ``w - w0`` in the grid's
+        FFT order (``grid.w``, not fftshifted, not absolute); add
+        :attr:`omega0` for the physical frequency. ``psd`` has shape
+        ``(n_saves, N)`` and is a **power spectral density**, not an amplitude:
+        a dB axis is ``10*log10(psd / psd.max())``, so squaring the array again
+        doubles every power dB. ``n_saves`` is the ``nsaves`` passed to
+        ``propagate`` (default 2: input and exit only). Parseval closes
+        ``sum(psd * dw / 2pi)`` on ``sum(|A|^2 * dt)``.
+        """
         if self._spectra_vs_z is None:
             raise RuntimeError("Call propagate() first.")
         return self._spectra_vs_z
@@ -4862,6 +4905,8 @@ class TaperedGNLSESolver:
             threshold is gone — a sub-5 % clip is exactly how a dispersive
             wave's band edge is lost.
         nsaves : int, optional — evenly spaced snapshots along z (see SplitStepEngine).
+            Storage only; 2 keeps the input and exit slices, and a z–λ figure
+            needs >= 101.
         show_progress : bool — if True, show ``tqdm`` progress bars (requires tqdm).
         """
         self._strict_mode = strict
@@ -5069,7 +5114,17 @@ class TaperedGNLSESolver:
 
     @property
     def spectra_vs_z(self) -> tuple[NDArray, NDArray]:
-        """Tuple of (frequency array, spectra at each step)."""
+        """Saved spectra: ``(Omega, psd)`` with ``psd[i] = |A_w|^2`` at ``z[i]``.
+
+        ``Omega`` is the **offset** angular frequency ``w - w0`` in the grid's
+        FFT order (``grid.w``, not fftshifted, not absolute); add
+        :attr:`omega0` for the physical frequency. ``psd`` has shape
+        ``(n_saves, N)`` and is a **power spectral density**, not an amplitude:
+        a dB axis is ``10*log10(psd / psd.max())``, so squaring the array again
+        doubles every power dB. ``n_saves`` is the ``nsaves`` passed to
+        ``propagate`` (default 2: input and exit only). Parseval closes
+        ``sum(psd * dw / 2pi)`` on ``sum(|A|^2 * dt)``.
+        """
         if self._spectra_vs_z is None:
             raise RuntimeError("Call propagate() first.")
         return self._spectra_vs_z
@@ -5135,6 +5190,27 @@ class TaperedGNLSESolver:
 # ---------------------------------------------------------------------------
 
 
+def _warn_if_evolution_is_fabricated(n_z: int, caller: str) -> None:
+    """A z–λ panel drawn from < 3 stored slices is an interpolation.
+
+    ``propagate`` defaults to ``nsaves=2`` (input and exit spectra, to keep
+    memory flat), and the resamplers turn whatever rows exist into a z axis.
+    With two rows the panel has no interior structure and still looks like a
+    propagation history, so say so at the point the figure is built rather
+    than refusing a storage choice that is legitimate for spectra alone.
+    """
+    if n_z >= 3:
+        return
+    warnings.warn(
+        f"{caller}: only n_z={n_z} stored slices, so the z axis is a straight "
+        "interpolation between them, not a propagation history. Re-propagate "
+        "with `nsaves=101` (or more) before drawing a z-lambda map; "
+        "`propagate`'s default `nsaves=2` keeps only the input and exit spectra.",
+        UserWarning,
+        stacklevel=3,
+    )
+
+
 def spectral_evolution_on_wavelength_grid(
     solver: GNLSESolver,
     wl_min: float,
@@ -5169,6 +5245,13 @@ def spectral_evolution_on_wavelength_grid(
     -------
     z_m, wavelength_nm, spectra_dB
         ``z_m`` has shape (n_z,), ``wavelength_nm`` (n_wl,), ``spectra_dB`` (n_z, n_wl).
+
+    Warns
+    -----
+    UserWarning
+        When the solver holds fewer than 3 stored slices (the ``nsaves=2``
+        default): the z axis is then a straight interpolation between the
+        input and exit spectra, not a propagation history.
     """
     if per not in ("wavelength", "frequency"):
         raise ValueError(f"per must be 'wavelength' or 'frequency', got {per!r}")
@@ -5190,6 +5273,7 @@ def spectral_evolution_on_wavelength_grid(
 
     wl_grid = np.linspace(wl_min, wl_max, n_wl)
     n_z = spectra.shape[0]
+    _warn_if_evolution_is_fabricated(n_z, "spectral_evolution_on_wavelength_grid")
     interpolated = np.zeros((n_z, n_wl))
     for i in range(n_z):
         interpolated[i] = np.interp(
@@ -5213,6 +5297,12 @@ def spectral_evolution_on_frequency_grid(
     -------
     z_m, f_THz, spectra_dB
         ``spectra_dB`` has shape (n_z, n_f), normalized to global peak = 0 dB.
+
+    Warns
+    -----
+    UserWarning
+        When the solver holds fewer than 3 stored slices (the ``nsaves=2``
+        default): the z axis is then a straight interpolation.
     """
     omega, spectra = solver.spectra_vs_z
     f_THz = (omega + solver.omega0) / (2 * np.pi) / 1e12
@@ -5222,6 +5312,7 @@ def spectral_evolution_on_frequency_grid(
 
     f_grid = np.linspace(f_min_THz, f_max_THz, n_f)
     n_z = spectra.shape[0]
+    _warn_if_evolution_is_fabricated(n_z, "spectral_evolution_on_frequency_grid")
     interpolated = np.zeros((n_z, n_f))
     for i in range(n_z):
         interpolated[i] = np.interp(f_grid, f_THz, spectra[i], left=0.0, right=0.0)

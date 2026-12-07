@@ -4,7 +4,7 @@ quadrant: reference
 
 # Dash Interactive App (Layer 7)
 
-`examples/10_raman_dash_app.py` (35 lines)
+`examples/10_raman_dash_app.py` (34 lines)
 
 This script produces no figure. It prints its result, launches a server, or writes data for another example.
 

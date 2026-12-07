@@ -162,3 +162,33 @@ def test_propagate_twice_starts_from_the_input_pulse():
     assert np.array_equal(a0, np.asarray(engine.pulse.envelope_field))
     assert engine.z_array[0] == 0.0
     assert engine.w3pa == 0.0
+
+
+def test_spectra_vs_z_is_a_power_spectral_density(setup):
+    """`spectra_vs_z` stores |A_w|², so 10·log10 is already the power dB (U1).
+
+    A second square would be exactly 2× the power dB — the downstream D21
+    defect this contract exists to stop.
+    """
+    pulse, fiber, betas = setup
+    engine = SplitStepEngine(pulse=pulse, fiber=fiber, betas=betas)
+    engine.propagate(num_steps=5, nsaves=3)
+    omega, psd = engine.spectra_vs_z
+
+    assert psd.shape == (3, engine.grid.N)
+    assert psd.min() >= 0.0
+    # Parseval: Σ psd·dω/2π = Σ|A|²·dt on the exit slice.
+    energy = np.sum(np.abs(engine.A) ** 2) * float(engine.grid.dt)
+    assert np.sum(psd[-1] * float(engine.grid.dw) / (2.0 * np.pi)) == pytest.approx(
+        energy, rel=1e-12
+    )
+    # The stored row is the PSD of the exit field, not its square.
+    A_w = np.asarray(engine.grid.fft(engine.A))
+    assert np.array_equal(psd[-1], np.abs(A_w) ** 2)
+    db = 10.0 * np.log10(psd[-1] / psd[-1].max())
+    expected = 10.0 * np.log10(np.abs(A_w) ** 2 / (np.abs(A_w) ** 2).max())
+    np.testing.assert_allclose(db, expected, atol=1e-12)
+
+    doc = SplitStepEngine.spectra_vs_z.__doc__.lower()
+    for token in ("power spectral density", "fft order", "omega0"):
+        assert token in doc

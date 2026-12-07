@@ -58,7 +58,7 @@ When self-steepening is enabled the engine therefore requires
 or disable self-steepening). The grid must resolve only physical frequencies;
 nothing is silently discarded.
 
-Two knobs exist for a grid that cannot be changed, and both are policy only —
+Two knobs exist for a grid that cannot be changed, and both are policy only,
 the operator is the same either way:
 
 * `allow_out_of_band_shock=True` (default `False`) downgrades that hard bound
@@ -71,13 +71,13 @@ reports the conservation gate as `n/a` and the verdict as
 run, and `propagate_auto` keeps the grid you asked for instead of widening it.
 Never use it for production numbers.
 * `shock_bandwidth_limit=` (default `0.2`) sets the *soft* `τ_shock·Ω_max`
-bound — the small-bandwidth regime the GNLS is derived in. It warns when
+bound, namely the small-bandwidth regime the GNLS is derived in. It warns when
 exceeded; raising it is the honest way to silence the warning for a deck that
 intentionally lives near `Ω ~ ω₀/3`.
 
-Both knobs are on every engine that carries a shock term — `SplitStepEngine`,
+Both knobs are on every engine that carries a shock term (`SplitStepEngine`,
 `GNLSESolver`, `TaperedGNLSESolver` (which builds the first) and
-`MultimodeSplitStepEngine` — and they share one implementation,
+`MultimodeSplitStepEngine`), and they share one implementation,
 `gnlse._enforce_shock_grid`, so the four cannot drift apart in policy,
 threshold or message. `MultimodeSplitStepEngine.shock_domain_ok` and its (A5)
 `nan` behave exactly as the scalar engine's.
@@ -143,7 +143,7 @@ path is untouched; both models are documented side by side.
 
 `beta_tpa_pointwise=True` is the **carrier-free half** of that model: the same
 exact TPA attenuation `|A|² → |A|²/(1 + β_TPA|A|²dz)` with no `N(t)` state, so
-it needs no carrier bookkeeping and is available on *every* scheme — including
+it needs no carrier bookkeeping and is available on *every* scheme, including
 `etdrk4`/`rk4ip`, which refuse the history-dependent carrier model. It is
 refused together with `include_free_carriers` (that would apply β_TPA twice).
 

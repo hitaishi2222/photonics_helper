@@ -12,10 +12,12 @@ Two conventions are supported:
   fraction of the field amplitude.  This is the natural way to write "a CW with
   < 5 % intensity contrast".
 * **Spectral level** (:func:`ase_noise_field` / :func:`add_ase_noise`) — flat
-  amplified-spontaneous-emission (ASE) background a given number of dB below the
-  pump, with random spectral phase.  This mirrors the noise model used in
-  supercontinuum and MI experiments (e.g. Närhi et al. 2016, whose ASE
-  background is ``-50 dB`` relative to the pump).
+  amplified-spontaneous-emission (ASE) background whose **per-bin** power is a
+  given number of dB below the pump's DC line, with random spectral phase.  The
+  total is ``(N - 1) * 10**(level_dB/10)`` times the reference power and grows
+  with the bin count — a per-bin level, not a fraction of the pump.  This
+  mirrors the noise model used in supercontinuum and MI experiments (e.g. Närhi
+  et al. 2016, whose ASE background is ``-50 dB`` per bin relative to the pump).
 
 .. note::
 
@@ -36,6 +38,7 @@ References
 
 from __future__ import annotations
 
+import warnings
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -152,10 +155,17 @@ def ase_noise_field(
 ) -> NDArray:
     """Flat amplified-spontaneous-emission background with random phase.
 
-    Builds a spectral field whose per-bin amplitude is ``level_dB`` below the DC
-    line of a continuous wave of power ``reference_power``, then returns the
-    corresponding time-domain field using the grid's (scaled) inverse FFT.  The
+    Builds a spectral field whose **per-bin** amplitude is ``level_dB`` below
+    the DC line of a continuous wave of power ``reference_power``, then returns
+    the corresponding time-domain field using the grid's (scaled) inverse FFT.  The
     DC bin is removed so the returned field carries no net pump.
+
+    The level is per bin, not a fraction of the pump: each of the ``N - 1``
+    stored bins carries ``10**(level_dB/10)`` of the DC line's power, so the
+    summed background power is
+    ``(N - 1) * 10**(level_dB/10) * reference_power`` and grows with the FFT bin
+    count. On a 4096-bin, 20 ps window at a 44.075 W reference, ``-50 dB`` is
+    ~36 pJ of noise against a 10 pJ pulse — a strong-noise control, not a seed.
 
     Parameters
     ----------
@@ -194,10 +204,19 @@ def add_ase_noise(
     Parameters
     ----------
     wave : Wave — input field.
-    level_dB : float — background level relative to the pump DC line.
+    level_dB : float — per-bin background power relative to the pump's DC line
+        (see :func:`ase_noise_field`); the summed background is
+        ``(N - 1) * 10**(level_dB/10) * reference_power``, so it grows with the
+        bin count.
     reference_power : float, optional — CW reference power; defaults to the
         peak power of ``wave``.
     rng, seed : optional generator / seed.
+
+    Warns
+    -----
+    UserWarning
+        When the injected background's energy exceeds the pulse's own energy
+        (both printed in pJ): that is a strong-noise control, not a seed.
 
     Notes
     -----
@@ -212,6 +231,20 @@ def add_ase_noise(
         else float(wave.peak_power())
     )
     noise = ase_noise_field(wave.grid, ref, level_dB, rng=rng, seed=seed)
+    dt = float(wave.grid.dt)
+    e_noise = float(np.sum(np.abs(noise) ** 2) * dt)
+    e_pulse = float(np.sum(np.abs(field) ** 2) * dt)
+    ratio = e_noise / e_pulse if e_pulse > 0.0 else float("inf")
+    if ratio > 1.0:
+        warnings.warn(
+            f"add_ase_noise: injected ASE energy {e_noise * 1e12:.3g} pJ exceeds "
+            f"the pulse's {e_pulse * 1e12:.3g} pJ ({ratio:.2g}x). The level is "
+            f"per bin, so the summed background grows with the {wave.grid.N} "
+            "FFT bins; lower level_dB by 10*log10(ratio) if this was meant to "
+            "be a seed.",
+            UserWarning,
+            stacklevel=2,
+        )
     out = Wave(
         grid=wave.grid,
         envelope=wave.envelope,
@@ -426,16 +459,27 @@ def coherence_g12(runs: NDArray) -> NDArray:
 
     Parameters
     ----------
-    runs : array — complex spectra, shape ``(n_runs, n_bins)`` with
-        ``n_runs >= 2``.
+    runs : array — complex field spectra ``A_w``, shape ``(n_runs, n_bins)``
+        with ``n_runs >= 2``. A real, everywhere non-negative array is rejected:
+        that is a power spectrum ``|A_w|²`` (``solver.spectra_vs_z`` rows) or an
+        amplitude ``|A_w|``, and neither carries phase between realisations.
 
     Returns
     -------
     ndarray — ``g₁₂`` per bin, shape ``(n_bins,)``, values in ``[0, 1]``.
     """
-    arr = np.asarray(runs, dtype=complex)
+    raw = np.asarray(runs)
+    arr = np.asarray(raw, dtype=complex)
     if arr.ndim != 2 or arr.shape[0] < 2:
         raise ValueError(f"runs must have shape (n_runs>=2, n_bins), got {arr.shape}")
+    if np.isrealobj(raw) and bool(np.all(raw >= 0)):
+        raise ValueError(
+            "coherence_g12 needs complex field spectra A_w, not power or "
+            "magnitude: the input is real and non-negative everywhere, i.e. "
+            "|A_w|^2 (e.g. solver.spectra_vs_z rows) or |A_w| (np.abs). A power "
+            "spectrum carries no phase between runs, so its 'g12' is a spectral "
+            "similarity. Pass grid.fft(field) for each realisation."
+        )
     n = arr.shape[0]
     # Accumulate the complex off-diagonal pair sum directly:
     #   Σ_{m≠n} conj(E_m)·E_n  per frequency bin

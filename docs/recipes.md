@@ -68,8 +68,10 @@ fiber = Fiber.from_gamma(0.001, A_eff=Area(80, "um^2"), length=Length(0.1, "m"))
 
 ## Read the spectrum back out
 
-`solver.evolution` holds one saved field per output step, starting with the input.
-This is a complete run you can paste into a file.
+`solver.evolution` holds one saved field per stored step, starting with the input.
+`propagate` stores only the input and the exit by default (`nsaves=2`, to keep
+memory flat); pass `nsaves=None` to keep every step, as this snippet does. This
+is then a complete run you can paste into a file.
 
 ```python
 import numpy as np
@@ -89,7 +91,7 @@ solver = GNLSESolver(
     betas=[-0.02],
     include_raman=False,
 )
-solver.propagate(num_steps=20)
+solver.propagate(num_steps=20, nsaves=None)
 
 A_out = solver.evolution[-1].envelope_field
 spectrum = np.abs(pulse.grid.fft(A_out)) ** 2

@@ -66,7 +66,7 @@ The last line carries the state, not just the word. There are three verdicts:
 | verdict | means |
 | --- | --- |
 | `CONVERGED` | every gate passed, and the conservation gate was a real invariant |
-| `CONVERGED (conservation n/a)` | every metric passed, but **no invariant exists** on this grid — a run built with `allow_out_of_band_shock=True` samples `ω ≤ 0`, where the Blow & Wood (A5) photon number is undefined. Read it as "the edges are clean and the steps converged", never as "conservation passed" |
+| `CONVERGED (conservation n/a)` | every metric passed, but **no invariant exists** on this grid: a run built with `allow_out_of_band_shock=True` samples `ω ≤ 0`, where the Blow & Wood (A5) photon number is undefined. Read it as "the edges are clean and the steps converged", never as "conservation passed" |
 | `NOT CONVERGED` | at least one gate failed (this wins over the `n/a` state) |
 
 `diag.verdict` returns the same string, and `diag.invariant_undefined` is the

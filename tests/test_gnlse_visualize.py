@@ -33,7 +33,9 @@ def solver():
     )
     betas = np.array([0.02])  # 20 ps²/km
     solver = GNLSESolver(pulse=pulse, fiber=fiber, betas=betas, include_raman=False)
-    solver.propagate(num_steps=10)
+    # 101 slices: a z–λ panel below 3 warns (GAPS U8), and this fixture is
+    # shared by the evolution-plot tests.
+    solver.propagate(num_steps=10, nsaves=101)
     return solver
 
 
@@ -308,3 +310,39 @@ def test_output_profile_carries_the_per_wavelength_jacobian(solver):
 
     assert np.allclose(np.asarray(wl_plot, dtype=float), wl[order])
     assert np.allclose(np.asarray(db_plot, dtype=float), expected, atol=1e-9)
+
+
+# ─── evolution resamplers vs an endpoints-only grid (GAPS U8) ───────────────
+
+def test_evolution_resampler_warns_on_two_slices(solver):
+    """`nsaves=2` (the default) is an interpolation, and the panel says so."""
+    from photonics_helper.gnlse import (
+        spectral_evolution_on_frequency_grid,
+        spectral_evolution_on_wavelength_grid,
+    )
+
+    solver.propagate(num_steps=10)  # default nsaves=2: input + exit only
+    with pytest.warns(UserWarning, match="n_z=2"):
+        spectral_evolution_on_wavelength_grid(solver, 1400, 1700, 50)
+    with pytest.warns(UserWarning, match="n_z=2"):
+        spectral_evolution_on_frequency_grid(solver, 170, 200, 50)
+
+
+def test_evolution_resampler_is_quiet_with_enough_slices(solver):
+    import warnings as _warnings
+
+    from photonics_helper.gnlse import spectral_evolution_on_wavelength_grid
+
+    with _warnings.catch_warnings():
+        _warnings.simplefilter("error")
+        z, wl, spec = spectral_evolution_on_wavelength_grid(solver, 1400, 1700, 50)
+    assert spec.shape == (len(z), 50)
+
+
+def test_nsaves_changes_storage_only(solver):
+    """Same physics at nsaves=2 and 101; only the number of saved rows moves."""
+    solver.propagate(num_steps=10, nsaves=2)
+    two = solver.spectra_vs_z[1][-1].copy()
+    solver.propagate(num_steps=10, nsaves=101)
+    many = solver.spectra_vs_z[1][-1].copy()
+    np.testing.assert_allclose(two, many, rtol=1e-13, atol=0.0)

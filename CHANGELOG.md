@@ -9,20 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+_nothing yet_
+
+## [0.1.13] - 2026-12-07
+
 ### Added
 
-- **`include_third_harmonic` — the opt-in third-harmonic (GNEE) term** on
+- **`include_third_harmonic`: the opt-in third-harmonic (GNEE) term** on
   `SplitStepEngine` and `GNLSESolver`
   (`openspec/changes/add-gnlse-third-harmonic-term`). Adds
   `iγ(1 + iτ_shock ∂_t)[(1−f_R)·⅓·A³·e^{−2iω₀t}]` to the nonlinear RHS at
-  `Ω = +2ω₀` (i.e. `λ₀/3`, blue side) — the `U³` term of Genty, Kinsler,
+  `Ω = +2ω₀` (i.e. `λ₀/3`, blue side), the `U³` term of Genty, Kinsler,
   Kibler & Dudley, *Opt. Express* **15**, 5382 (2007), **Eq. (4), p. 5385**,
   whose printed coefficient is `⅓`. That `⅓` is re-derived in
   `THG_KERR_RATIO` from `E³ ⊃ ⅛A³e^{−3iω₀t} + ⅜A²A*e^{−iω₀t}`; the `½` some
   restatements carry drops the `⅛A²A*` cross-term and under-states the Kerr
-  coefficient by 3/2. Every scheme carries the term — an explicit RK4
+  coefficient by 3/2. Every scheme carries the term, an explicit RK4
   correction beside the shock one for `strang`/`yoshida4` (with its own
-  substep control), part of `N(A)` for `etdrk4`/`rk4ip` — and the exact shock
+  substep control), part of `N(A)` for `etdrk4`/`rk4ip`, and the exact shock
   symbol gives `1 + 2ω₀τ = 3 = ω/ω₀` at the harmonic with no special case.
 
   **Grid:** construction raises unless `Ω_max ≥ 2ω₀ + 3·Ω_edge(input)` (the
@@ -51,7 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bit-for-bit against the `fa2760f` output (`tests/fixtures/
   gnlse_ref_fa2760f.npz`). Tests: `tests/test_gnlse_third_harmonic.py`.
 
-- **`beta_tpa_pointwise` — carrier-free two-photon absorption** on
+- **`beta_tpa_pointwise`: carrier-free two-photon absorption** on
   `SplitStepEngine` and `GNLSESolver` (`openspec/changes/add-pointwise-tpa-term`).
   Applies `−β_TPA/2·|A|²·A` with **no** carrier state: an exact per-sample
   sub-step on the split-step schemes and part of `N(A)` for `etdrk4`/`rk4ip`,
@@ -62,14 +66,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`clip_dispersion` on `SplitStepEngine`** (correctness change, item A5):
   `False` raises on *any* out-of-table β(ω, z) sample, `True` holds the edge and
   warns, `None` (default) follows the table's own `out_of_range`. A callable
-  `β(ω, z)` that returns a non-finite value now raises in every mode — there is no
+  `β(ω, z)` that returns a non-finite value now raises in every mode: there is no
   edge to clip to.
 
-- **`Span.bin_nm`** — the bin width the crossings were interpolated on, so a span
+- **`Span.bin_nm`**: the bin width the crossings were interpolated on, so a span
   measured on a coarse grid cannot be compared to a fine one without saying why.
 
 - **A new phase-M selenide cladding row: `GeSbSe_clad` (Ge₁₅Sb₁₀Se₇₅).**
-  Sellmeier from Wu, Ding & Peng, *Appl. Sci.* 13, 12923 (2023), Table 2 — the
+  Sellmeier from Wu, Ding & Peng, *Appl. Sci.* 13, 12923 (2023), Table 2, the
   same ellipsometry fit as the `GeSbSe` core, so a core/clad stack can be built
   from one source. Dispersion only: no `n₂`, `E_g` or Raman row, so it cannot
   enter a nonlinear model by accident. n(1.55 µm) = 2.6021, −0.16 % against
@@ -135,7 +139,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `material()`, `RamanSpec.from_database` and phonon lookups no longer fail with
   `attempt to write a readonly database` on root-owned/container/HPC installs.
   The migration is cached per resolved path, and `RamanSpec.from_database` only
-  falls back (with a warning) for a SQLite error on the default path — an
+  falls back (with a warning) for a SQLite error on the default path, an
   explicit `db_path` failure raises.
 
 - **Phonon seeding is transactional and idempotent.** A unique index on
@@ -184,12 +188,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Deprecated
 
-- **`TaperedGNLSESolver(betas_unit=...)`** — the flag cannot rescale anything on
+- **`TaperedGNLSESolver(betas_unit=...)`**: the flag cannot rescale anything on
   that solver (β comes from the SI `dispersion_profile`), so a non-default value
   now emits one `DeprecationWarning` per process (since 0.1.12, removed in 0.3.0).
   Still accepted and still validated, so no caller breaks.
 
 ### Fixed
+
+- **`propagate_auto` no longer refuses a lossy shock-on run for its own
+  absorption** (`openspec/changes/close-caller-trap-gaps`, upstream GAPS U7).
+  The (A5) photon-number branch is guarded by the same `_absorption_is_active`
+  predicate as the energy branch: an absorbing run reports
+  `drift_metric="n/a"`, `drift=0`, `photon_drift=None` and converges on its
+  edges alone. On 0.3 dB/cm × 5 mm the old code reported a 0.03396
+  "photon_drift" = `1 − exp(−αL)` at every step count and refused the run.
+  **BREAKING** for consumers matching `drift_metric` to exactly
+  `{"photon", "energy"}`. Tests: `tests/test_gnlse_auto.py`.
+
+- **`coherence_g12` refuses power spectra** (GAPS U2). A real, everywhere
+  non-negative input (a PSD such as `spectra_vs_z` rows, or `|A_w|`) now
+  raises `ValueError` naming the required complex field spectra `A_w` instead
+  of returning a spectral similarity labelled `g₁₂`. Every complex array is
+  still accepted. **BREAKING** for callers that passed power. Tests:
+  `tests/test_noise_opm.py`.
+
+- **`add_ase_noise` states what `-50 dB` means and reports its energy**
+  (GAPS U3). `ase_noise_field`/`add_ase_noise` docstrings now give the per-bin
+  convention and the summed `(N − 1)·10^(level_dB/10)·reference_power`; the
+  latter warns with both energies when the injected background exceeds the
+  pulse's own (36.1 pJ into a 10 pJ launch at −50 dB on 4096 bins: 3.6×, and
+  silent at −80 dB). Tests: `tests/test_noise.py`.
+
+- **`spectra_vs_z` states its units** (GAPS U1). The engine, solver and
+  tapered-solver docstrings now name the power spectral density `|A_w|²`, the
+  offset Ω in unshifted FFT order (`omega + omega0` is absolute) and the
+  `(n_saves, N)` shape; a dB axis is `10·log10`, so squaring again is 2× the
+  power dB. Tests: `tests/test_gnlse_engine.py`.
+
+- **Evolution resamplers warn when only the endpoints are stored** (GAPS U8).
+  `spectral_evolution_on_wavelength_grid` and `_on_frequency_grid` warn with
+  `n_z` when the solver holds fewer than 3 slices (the `nsaves=2` default), so
+  the z axis is no longer a silent straight interpolation; the `nsaves`
+  docstrings say storage-only, 2 = input + exit, ≥ 101 for a z–λ map. Tests:
+  `tests/test_gnlse_visualize.py`.
 
 - **The conservation guard no longer mis-reports its own cause**
   (correctness change, item 16). The "lossless" predicate behind the energy-drift
@@ -207,27 +248,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **`photonics_helper.metrics.span_at_level` — a span metric that carries its
+- **`photonics_helper.metrics.span_at_level`: a span metric that carries its
   level and its numeraire.** Returns `Span(short_nm, long_nm, octaves,
   level_db, numeraire)` with the crossing interpolated linearly in dB, and
   applies the Jacobian `S_λ = S_ν·|dω/dλ|` when the input density is per Hz.
   Without it every group writes "N octaves at −M dB" differently; with it the
   three choices travel with the number. `None` crossings come back as `nan`,
   never as a guess. Tests: `tests/test_upstream_gap_fixes.py`.
-- **`ZDependentDispersion.from_sections(z_positions, sections)`** — assemble a
+- **`ZDependentDispersion.from_sections(z_positions, sections)`**: assemble a
   β(ω, z) table from one `WaveguideMode` per taper section. `centered=True`
   subtracts `β₀ + β₁(ω−ω₀)` for callers whose solver does *no* retarded-frame
   subtraction; `SplitStepEngine`'s z-dependent path does its own, so the
   default is `False` (double subtraction is a silent β₁L walk).
-- **`TaperedGNLSESolver.verify_convergence`** — the scalar solver's
+- **`TaperedGNLSESolver.verify_convergence`**: the scalar solver's
   conservation + self-convergence table, for a taper. It re-runs at
   `probe_factor` steps, compares the two output spectra, and restores the coarse
   run afterwards. The note it emits says exactly what it certifies: the step
   count, not the section discretisation.
-- **`Dispersion.sigma` and `Dispersion.from_neff(neff_sigma=…)`** — propagate a
+- **`Dispersion.sigma` and `Dispersion.from_neff(neff_sigma=…)`**: propagate a
   known `n_eff` uncertainty into `σ_D = (λ/c)·4σ_n/Δλ²`. `sigma=None` means
   unknown, which is not the same as zero, and that distinction is now expressible.
-- **`ZDependentDispersion.out_of_range`** — `"nan"` (historical default),
+- **`ZDependentDispersion.out_of_range`**: `"nan"` (historical default),
   `"raise"` (names the offending fraction and the table bounds) or `"clip"`
   (flattens to the edges and reports `last_clipped_fraction`).
   `SplitStepEngine` honours `"raise"` and records the clipped fraction either
@@ -238,10 +279,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   single-Lorentzian `f_R = 0.55` entry is no longer the only thing a caller can
   pick. `RamanSpec.from_database` fills a missing τ from the reference table
   instead of letting the silica defaults through.
-- **`allow_out_of_band_shock` — an explicit opt-in past the hard shock-grid
+- **`allow_out_of_band_shock`: an explicit opt-in past the hard shock-grid
   bound.** The `Ω_max < ω₀` guard (Blow & Wood: the shock symbol `1 + Ω·τ` is
   only meaningful for positive absolute frequency) raised unconditionally, so a
-  *published* grid could not be reproduced at all — the Naskar 2026 deck
+  *published* grid could not be reproduced at all, the Naskar 2026 deck
   (64 000 points / 32 ps) sits at `Ω_max/ω₀ = 6.67`. `SplitStepEngine` and
   `GNLSESolver` now take `allow_out_of_band_shock: bool = False`; the default
   still raises, and `True` emits a loud `UserWarning` naming the ratio instead.
@@ -250,14 +291,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   where `ω₀ + Ω ≤ 0` is sampled) and `GNLSESolver.verify_convergence` reports
   the conservation gate as `n/a` instead of turning that `nan` into an `inf`
   drift. Tests: `tests/test_gnlse_shock_override.py`.
-- **`shock_bandwidth_limit=` — the soft GNLS bandwidth bound is per run.**
+- **`shock_bandwidth_limit=`: the soft GNLS bandwidth bound is per run.**
   `τ_shock·Ω_max ≤ 0.2` (`Ω_max ≤ ω₀/5`, the small-bandwidth regime Blow & Wood
   derive the GNLS in) was a module constant, so a deck that intentionally lives
   near `Ω ~ ω₀/3` had no honest way to acknowledge it. Keyword on both solvers,
   default unchanged at `_SHOCK_TAYLOR_LIMIT = 0.2`; the warning now names the
   configured bound. Tests: `tests/test_gnlse_shock_override.py`.
 - **The two shock knobs reach every engine, through one implementation.**
-  `TaperedGNLSESolver` — the class an actual taper replication runs — did not
+  `TaperedGNLSESolver` (the class an actual taper replication runs) did not
   forward them and still refused the paper's grid; it now takes
   `allow_out_of_band_shock` / `shock_bandwidth_limit`, validates the bound at
   construction, forwards both to its `SplitStepEngine` and reports the
@@ -277,20 +318,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `CONVERGED (conservation n/a)`; `CONVERGED`, `NOT CONVERGED` and the lossy
   run's plain `CONVERGED` are unchanged, and the field defaults to `False`.
   Tests: `tests/test_gnlse_shock_override.py`.
-- **`RefractiveIndex.from_samples(wl_um, n, k=None)` — register a custom
+- **`RefractiveIndex.from_samples(wl_um, n, k=None)`: register a custom
   `n(λ)` table.** The catalogue ships an entry only when a primary index source
   exists, so `AsSe2` (Naskar 2026's core: one calibration point `n(2 µm) =
   2.818`, no published Sellmeier coefficients, cf. its refs [25, 34]) has no
   row. This is the one-call path for a table a user *can* cite: it validates
   `≥ 4` points and a strictly increasing `λ`, defaults `k` to zero, and returns
-  a normal `RefractiveIndex` — so `Material(name=…, index=…)`, the
+  a normal `RefractiveIndex`, so `Material(name=…, index=…)`, the
   `extrapolate=` policy and `Dispersion.from_neff(index.n, index.wl, …)` all
   work on it. Nothing is written to `materials.db`, so a user table can never
   be mistaken for a catalogue entry. `docs/api/materials.md` records the data
   gap next to the new path. Tests: `tests/test_materials_custom_dataset.py`.
 - **Raman normalization is pinned against the paper's printed eq. (10).**
   Naskar et al. print `h_R = (τ₁²+τ₂²)/(τ₁τ₂)·e^{−t/τ₂}·sin(t/τ₁)`, which
-  integrates to `τ₂ = 164.5 fs`, not 1 — a missing `τ₂` in the denominator. The
+  integrates to `τ₂ = 164.5 fs`, not 1: a missing `τ₂` in the denominator. The
   implemented standard (Agrawal) form is asserted to give `∫h_R dt = 1` and
   `∫delayed_response dt = f_R` on a real grid, and the literal transcription is
   asserted to *miss* by exactly `τ₂`. A future edit that copies the paper now
@@ -301,7 +342,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The z-dependent linear step was not in the retarded frame.** It formed
   `φ = [β(ω₀+Ω,z) − β(ω₀,z)]·dz` with no `β₁(ω₀,z)·Ω` subtraction, so a taper run
-  walked out of the time window at `β₁L` — 28.78 ps over 3 mm for a
+  walked out of the time window at `β₁L`, 28.78 ps over 3 mm for a
   chalcogenide rib, i.e. **most of a 32 ps window, which then wraps and
   self-interacts**. The two paths disagreed on the temporal centroid while
   their spectra matched to 4e-11 dB, so no spectrum plot could see it. Fixed to
@@ -469,7 +510,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Wang et al., *Opt. Mater. Express* 4, 1011 (2014). Golden/drift tests
   updated. Tests: `tests/test_material_data_golden.py`,
   `tests/test_raman.py`. *(Later correction: the 0.17–0.46 bracket recorded
-  here was withdrawn — the inversion behind it is convention-sensitive and
+  here was withdrawn, the inversion behind it is convention-sensitive and
   unreproduced, see `DATABASE.md` §1b.)*
 - **Documented PEP 810 (Python 3.15) lazy-import path.** `docs/install.md` now
   covers `lazy from photonics_helper import …` and the process-wide
@@ -479,12 +520,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keyword is a `SyntaxError` below 3.15.
 - **`photonics_helper.__version__`.** Resolved lazily from installed-package
   metadata on first access so the eager import surface stays unchanged.
-- **`SplitStepEngine(gamma_omega=…)` — first-class per-bin γ(Ω).** An array on
+- **`SplitStepEngine(gamma_omega=…)`: first-class per-bin γ(Ω).** An array on
   `grid.w` (or a callable `γ(Ω)`) applies the energy-conserving **symmetrised**
   Kerr/Raman operator `i√γ(Ω)·F{P_NL·F⁻¹[√γ(Ω)·A]}`, whose constant-γ limit is
   the scalar `iγP_NL·A` operator to FFT round-off. The non-Hermitian
-  `iγ(Ω)·F{P_NL·A}` form — ~10 % energy drift on a 20 mm SCG deck, independent
-  of step size — is reachable only through `gamma_omega_naive=True`, which
+  `iγ(Ω)·F{P_NL·A}` form (~10 % energy drift on a 20 mm SCG deck, independent
+  of step size) is reachable only through `gamma_omega_naive=True`, which
   warns. Works on the Strang compositions (midpoint RK2 on the nonlinear
   remainder) and on `scheme="etdrk4"`; `include_self_steepening` with
   `gamma_omega` is refused rather than silently dropping the shock.
@@ -492,7 +533,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`scheme="etdrk4"` on the dispersive-model path (Gap J).** The scope guard
   was testing *feature names*, not the structure ETDRK4 needs, so it refused a
   static `full_beta` curve, `gamma_omega`, `gamma_fn`, `a_eff_fn` and
-  `alpha_fn` — every route to the exponential integrator. It now refuses only
+  `alpha_fn`, every route to the exponential integrator. It now refuses only
   what is genuinely not a diagonal-plus-pointwise pair, and the error names the
   exact feature: `dispersion_profile` (the φ-weights assume a step-constant
   `L`), `include_tpa` (the legacy step carries a spatially averaged carrier

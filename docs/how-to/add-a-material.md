@@ -103,7 +103,7 @@ solver = GNLSESolver(
     betas=[beta2 * 1e24],              # ps^2/m, the engine's unit
     include_raman=False,
 )
-solver.propagate(num_steps=50)
+solver.propagate(num_steps=50, nsaves=None)  # keep every step
 print(f"betas passed = [{beta2 * 1e24:.4f}] ps^2/m")
 print(f"saved steps  = {len(solver.evolution)}")
 ```

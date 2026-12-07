@@ -131,3 +131,33 @@ def test_add_ase_noise_reference_power_defaults_to_peak():
     a = add_ase_noise(wave, -50.0, seed=9)
     b = add_ase_noise(wave, -50.0, reference_power=wave.peak_power(), seed=9)
     np.testing.assert_array_equal(a.envelope_field, b.envelope_field)
+
+
+def test_ase_level_is_per_bin_and_warns_when_it_exceeds_the_pulse():
+    """`-50 dB` is per bin: 4096 bins inject more than this 10 pJ pulse (U3)."""
+    grid = TemporalGrid(N=4096, Tmax=Time(20e-12, "s"))
+    env = Envelope(
+        shape="sech",
+        peak_amplitude=np.sqrt(44.075),
+        pulse_width=Time(113.4e-15, "s"),
+    )
+    wave = Wave(grid=grid, envelope=env, central_wavelength=Wavelength(1950, "nm"))
+    dt = float(grid.dt)
+    e_pulse = float(np.sum(np.abs(wave.envelope_field) ** 2) * dt)
+
+    with pytest.warns(UserWarning, match="per bin"):
+        noisy = add_ase_noise(wave, -50.0, seed=0)
+    injected = noisy.envelope_field - wave.envelope_field
+    e_noise = float(np.sum(np.abs(injected) ** 2) * dt)
+
+    expected = (
+        (grid.N - 1) * 10 ** (-50.0 / 10.0) * wave.peak_power() * float(grid.Tmax.as_s)
+    )
+    assert e_noise == pytest.approx(expected, rel=0.02)
+    assert e_noise > e_pulse
+
+    import warnings as _warnings
+
+    with _warnings.catch_warnings():
+        _warnings.simplefilter("error")
+        add_ase_noise(wave, -80.0, seed=0)  # 0.036 pJ: a seed, not a control

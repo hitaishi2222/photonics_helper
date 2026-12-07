@@ -52,24 +52,32 @@ You can call the same function without the shell:
 ```python
 import contextlib
 import io
+import json
 import sys
+from pathlib import Path
 
 sys.path.insert(0, "reproductions")
 from stolen_lin_1978_spm.reproduce import validate
 
+params = json.loads(
+    Path("reproductions/stolen_lin_1978_spm/parameters.json").read_text()
+)
 # The function prints the figure path, which differs per machine. Capture the
-# call and report only the numbers.
+# call and report only the verdict: the raw |delta| sits at the float round-off
+# floor, whose last digits move with the FFT backend (scipy vs pyfftw).
 buffer = io.StringIO()
 with contextlib.redirect_stdout(buffer):
     result = validate()
 
+gate = params["spectrum_tolerance"]
 print(f"cases      = {len(result['cases'])}")
-print(f"max |delta| = {result['max_abs_spectrum_diff']:.2e}")
+print(f"max |delta| within gate {gate:.0e}: "
+      f"{result['max_abs_spectrum_diff'] < gate}")
 ```
 
 ```
 cases      = 4
-max |delta| = 2.66e-13
+max |delta| within gate 1e-06: True
 ```
 
 ## Interpret a recorded deviation

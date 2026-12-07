@@ -82,7 +82,7 @@ def old_grid(*args, **kwargs): ...
 ```
 
 One deprecation is live today: `TaperedGNLSESolver(betas_unit=...)` (since
-0.1.12, removed in 0.3.0 — the flag cannot rescale anything on that solver,
+0.1.12, removed in 0.3.0, because the flag cannot rescale anything on that solver,
 whose dispersion arrives in SI through `dispersion_profile`). It is still
 accepted and still validated, so no caller breaks.
 

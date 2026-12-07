@@ -426,7 +426,7 @@ project-side (their own scripts, decks, wrappers) and stays there.
 Openspec changes: `close-gnlse-correctness-gaps` (10.1),
 `close-gnlse-capability-gaps` (10.2), `close-gnlse-ergonomics-gaps` (10.3).
 
-**Vocabulary index** — three label schemes are in play; they are *not* the same
+**Vocabulary index**: three label schemes are in play; they are *not* the same
 numbering and a report that mixes them is unreadable:
 
 | Vocabulary | Where | What it is |
@@ -439,17 +439,17 @@ So a "B3" in §10.2 is not the §2 Gap B, and a "G1" in §10.8 is not the §10.1
 `A1`. Both external ledgers also reuse `J/K/M/N` for *our* internal gap notes
 (§17/§18), which is where the `Gap N (§18.1)` comments in the code come from.
 
-### 10.1 Correctness — wrong numbers if you run it (`A`)
+### 10.1 Correctness: wrong numbers if you run it (`A`)
 
 | Gap | Claim, checked against `d08ca6b` | Verdict |
 | --- | --- | --- |
 | **A1** retarded frame missing in the z-dependent linear step | `gnlse.py:1604-1610` builds `φ = [β(ω,z) − β(ω₀,z)]·dz` with no `β₁(ω₀,z)·Ω` term; the static path (`_full_beta_phase`, `gnlse.py:174-185`) subtracts it. For a 3 mm device `β₁L ≈ 29 ps`, most of a 32 ps window | **Genuine, P1. Landed** (`φ` now subtracts `β₁(ω₀,z)·Ω`, central difference over one grid step). Tests: `tests/test_gnlse_frame_and_shock_guard.py::TestRetardedFrameInZDependentStep` (`test_uniform_z_table_matches_static_full_beta`, `test_centroid_stays_put_in_the_retarded_frame`) |
-| **A2** shock symbol `1 + Ω·τ` can go negative with a `tau_shock` override | `gnlse.py:1512-1531` tests only `Ω_max < ω₀` (correct only for `τ = 1/ω₀`); the kernel is `1j·γ·τ·Ω` (`gnlse.py:1847`), so the guard must be on `min(1 + Ω·τ) > 0` | **Genuine, P1 — but not as proposed.** A hard raise would reject the documented Dudley reference case: `tests/test_gnlse_unitarity.py::_walker` uses `τ = 0.56 fs` on an 8192/14 ps grid (`τ·Ω_max = 1.03`), i.e. its innermost red bin is already negative, and `test_guard_accepts_grid_within_omega0` asserts that this is used unclamped, with no clip/alias warning. Landing: report the count of negative bins and what it means (sign-flipped shock weight), never silently. Flipping that to an error is the author's call, not the report's. **Landed** as the count-reporting warning inside `gnlse._enforce_shock_grid` (`n_flipped`, with the meaning and both remedies). Tests: `tests/test_gnlse_frame_and_shock_guard.py::TestShockGuardTestsTheOperatorItApplies` |
+| **A2** shock symbol `1 + Ω·τ` can go negative with a `tau_shock` override | `gnlse.py:1512-1531` tests only `Ω_max < ω₀` (correct only for `τ = 1/ω₀`); the kernel is `1j·γ·τ·Ω` (`gnlse.py:1847`), so the guard must be on `min(1 + Ω·τ) > 0` | **Genuine, P1, but not as proposed.** A hard raise would reject the documented Dudley reference case: `tests/test_gnlse_unitarity.py::_walker` uses `τ = 0.56 fs` on an 8192/14 ps grid (`τ·Ω_max = 1.03`), i.e. its innermost red bin is already negative, and `test_guard_accepts_grid_within_omega0` asserts that this is used unclamped, with no clip/alias warning. Landing: report the count of negative bins and what it means (sign-flipped shock weight), never silently. Flipping that to an error is the author's call, not the report's. **Landed** as the count-reporting warning inside `gnlse._enforce_shock_grid` (`n_flipped`, with the meaning and both remedies). Tests: `tests/test_gnlse_frame_and_shock_guard.py::TestShockGuardTestsTheOperatorItApplies` |
 | **A3** `interpolated_spectrum_db` has no Jacobian | `gnlse.py:3661-3668`: `S_ν` is interpolated onto the λ axis and `10log10`-ed with no `|dω/dλ|`. The offset reaches `10log10((9/2)²) ≈ 13 dB` at 9 µm | **Genuine, P1. Landed** on *both* wavelength resamplers (`per="wavelength"|"frequency"`, per-λ Jacobian default, one shared helper `metrics.to_wavelength_density`). Tests: `tests/test_upstream_gap_fixes.py::TestSpectrumNumeraire` |
 | **A4** `D` from `n_eff` reports no σ and disables its own tripwire | `fiber.py:126-134` has the one-sided `np.all(np.diff(D*1e6) < 50)` guard and no uncertainty; `WaveguideMode.to_dispersion` defaults `ignore_fit_error=True` (`fiber.py:555`) | **Genuine, P2, narrower than claimed.** `Dispersion.from_neff` already defaults `ignore_fit_error=False`; only the `WaveguideMode` bridge flips it. Add `σ_D` and flip the bridge default. **Landed**: `Dispersion.sigma` (from `neff_sigma`), `WaveguideMode.to_dispersion` raises by default. Tests: `tests/test_upstream_gap_fixes.py::TestDispersionUncertainty` |
 | **A5** `ZDependentDispersion` returns NaN outside its table and the engine silently clips | `fiber.py:700-712` (`fill_value=np.nan`); `gnlse.py:1585-1603` replaces out-of-range frequencies with the nearest edge and warns. The NaN contract is deliberate and load-bearing (`phase_matching.py:246-261`, `get_betas_at_z` at `fiber.py:758` masks on it) | **Genuine, P2.** Fix at the engine, not in `fn`: raise by default with the clipped fraction in the message, `clip=True` to opt into the old behaviour. **Landed** as `SplitStepEngine(clip_dispersion=None|True|False)` (`None` follows the table), plus a raise on a non-finite callable `β(ω,z)`. Tests: `tests/test_upstream_gap_fixes.py::TestZTableOutOfRange`, `tests/test_phase_matching.py::test_strict_mode_raises_on_clip` |
 
-### 10.2 Capability — cannot be expressed at all (`B`)
+### 10.2 Capability: cannot be expressed at all (`B`)
 
 | Gap | Claim, checked against `d08ca6b` | Verdict |
 | --- | --- | --- |
@@ -467,7 +467,7 @@ So a "B3" in §10.2 is not the §2 Gap B, and a "G1" in §10.8 is not the §10.1
 | **C1** no −N dB span / octave metric | `octave` appears only in comments (`gnlse.py:954`, `multimode_gnlse.py:356`) | **Genuine, P2. Landed.** `photonics_helper.metrics.span_at_level` returns a `Span` carrying the crossings, `octaves`, `level_db`, `numeraire`, `interpolation` and `bin_nm`, and it shares one Jacobian (`to_wavelength_density`) with both GNLSE wavelength resamplers. Tests: `tests/test_metrics_span.py` |
 | **C2** no z-table builder from per-section `n_eff(λ)` | no `from_sections` anywhere | **Genuine, P2. Landed.** `ZDependentDispersion.from_sections(z_positions, modes, n_lambda=…)` assembles the β(ω, z) table from per-section `WaveguideMode` objects: each section's own β is reproduced at its node to round-off and the table interpolates in z between nodes. Tests: `tests/test_z_dependent_dispersion.py::TestFromSectionsNodes`, `tests/test_upstream_gap_fixes.py::TestZDependentFromSections` |
 | **C3** taper solver's inert `betas_unit` and missing `verify_convergence` | `gnlse.py:3786-3790` documents "does not rescale any coefficient array here"; `:3838-3846` warns the same; only `GNLSESolver.verify_convergence` (`:3267`) exists | **Genuine, P3. Landed** (`TaperedGNLSESolver.verify_convergence` exists on the shared gate, `betas_unit` now deprecates once per process with `removed_in`). Tests: `tests/test_upstream_gap_fixes.py::TestTaperedConvergence`, `tests/test_gnlse_beta_units.py` |
-| **C4** `Fiber(include_raman=True)` fails at engine build, not construction | raised at `gnlse.py:752-755` (standalone) and `:1805-1809` (nonlinear step) — one layer away from the object missing the data | **Genuine, P3.** Validate in `Fiber.__post_init__` |
+| **C4** `Fiber(include_raman=True)` fails at engine build, not construction | raised at `gnlse.py:752-755` (standalone) and `:1805-1809` (nonlinear step), one layer away from the object missing the data | **Genuine, P3.** Validate in `Fiber.__post_init__` |
 | **C5** chalcogenide Raman rows are rounded single-Lorentzian | `raman/reference.py:71-83`: `As2Se3` is `fR = 0.55`, one line 310/60 cm⁻¹; `RamanResponse` already implements the bimodal form | **Landed 2026-11-09** as the named row the verdict asked for: `AsSe2 (Raman only)` carries `(f_R 0.148, 23 fs, 164.5 fs)` without touching `As2Se3`, and the published pairs on `As2S3` (15.5/230.5 fs, f_R 0.10) and `As2Se3` (23/164.5 fs) are now *used* by `RamanResponse` instead of re-derived. Numeric consequence: As₂S₃'s Raman response moves (f_R 0.15 → 0.10). Tests: `tests/test_raman_reference.py` (catalogue integrity), `tests/test_raman.py::test_response_uses_the_stored_tau_before_deriving_one`. Remaining data gap, stated not filled: rows whose cited paper publishes times we have not transcribed |
 
 ### 10.4 From `sim/multimode_scg/GAPS.md` that is library work
@@ -479,7 +479,7 @@ So a "B3" in §10.2 is not the §2 Gap B, and a "G1" in §10.8 is not the §10.1
 | §1b PR rec 1 | shock × `gamma_omega` | same item as **B2** |
 | shock-validity note | `τ·Ω_max > 1/3` degrades the derivation | already a `UserWarning` at `_SHOCK_TAYLOR_LIMIT = 0.2`; nothing to do |
 
-### 10.5 Claims in those files that are stale — do not re-report
+### 10.5 Claims in those files that are stale: do not re-report
 
 - **`sim/multimode_scg` §3 item 1** ("`photonics_helper`'s `As2S3` entry is placeholder
   garbage", "`MgF2` stores pole wavelengths where `Bⱼ = λⱼ²` is expected"). Measured
@@ -491,7 +491,7 @@ So a "B3" in §10.2 is not the §2 Gap B, and a "G1" in §10.8 is not the §10.1
 - **`solve/naskar` A4** ("defaults to disabling its own noise tripwire"). True of
   `WaveguideMode.to_dispersion` only; `Dispersion.from_neff` defaults to raising.
 - **`solve/naskar` §2** already records two earlier self-corrections
-  (`materials.db` not broken; `WaveguideMode` *is* the external-solver bridge) —
+  (`materials.db` not broken; `WaveguideMode` *is* the external-solver bridge),
   both confirmed here.
 
 ### 10.6 Not library tasks
@@ -515,7 +515,7 @@ dressed as validation.
 C5 (§10.3), G1, G2, G6, G7 (§10.8), and the two §10.4 items
 (`_absorption_is_active` + `beta_tpa_pointwise`, 2026-11-09). Still open: **C4**
 (§10.3, `Fiber(include_raman=True)` still fails one layer away from the
-constructor) — nothing else in §10.1–10.4 is a live code gap; the remaining
+constructor), nothing else in §10.1–10.4 is a live code gap; the remaining
 items are the data gaps stated in §10.6, which a fabricated row would not close.
 
 ### 10.8 Naskar 2026 replication gaps that are library work (`solve/naskar_manual/GAPS.md`)
@@ -530,12 +530,12 @@ femwell's and are not touched here. The four that belong to this library:
 | **G1** self-steepening refuses the paper's grid | `_validate_shock_grid` raised `ValueError` for any `Ω_max ≥ ω₀`, so a *published* grid (64 000 pts / 32 ps, `Ω_max/ω₀ = 6.67`) could not be run at all; neither `conserving_shock` nor `tau_shock` bypassed it | **Genuine, P2 (API). Landed.** `allow_out_of_band_shock: bool = False` on `SplitStepEngine`/`GNLSESolver`; default unchanged, `True` warns loudly. The override is visible rather than covert: `shock_domain_ok == False`, `photon_number_vs_z` is `nan` (the (A5) invariant has no meaning on such a grid), and `verify_convergence` reports the conservation gate as `n/a` instead of convolving `nan` into `inf` drift. Tests: `tests/test_gnlse_shock_override.py` |
 | **G2** soft bound not configurable | `_SHOCK_TAYLOR_LIMIT = 0.2` was a module constant used directly in the warning branch | **Genuine, P3. Landed.** `shock_bandwidth_limit: float = _SHOCK_TAYLOR_LIMIT` on both solvers; the warning names the configured bound. The default is byte-identical in behaviour. Tests: `tests/test_gnlse_shock_override.py` |
 | **G6** `AsSe2` absent from the material catalogue | `NK_MATERIALS`/`materials.db`/`nk_datasets/` carry `As2S3` and `As2Se3`, no `AsSe2`. The paper publishes eq. (2)'s *form* and one point (`n(2 µm) = 2.818`), and its refs [25] (chloroform-filled fiber) and [34] (As₂S₅ ridge) cite the curve without carrying a coefficient set; ref [39] (AsSe₂/As₂S₅ fiber) was not obtained, so **no verifiable Sellmeier set is in hand** | **Data-blocked, not a code gap. Landed as the API half + a recorded absence.** `RefractiveIndex.from_samples(wl_um, n, k=None)` registers a user table as a first-class index (`Material`, `extrapolate=`, `Dispersion.from_neff`), without a DB write. No fabricated `AsSe2` row: a fit that hits 2.818 is calibration, not data. Tests: `tests/test_materials_custom_dataset.py`; the absence is stated in `tests/test_materials_extrapolation.py` and `docs/api/materials.md` |
-| **G7** the paper's Raman eq. (10) is unnormalized | As printed, `(τ₁²+τ₂²)/(τ₁τ₂)·e^{−t/τ₂}·sin(t/τ₁)` integrates to `τ₂ = 164.5 fs`. The code already implements the standard Agrawal prefactor `(τ₁²+τ₂²)/(τ₁τ₂²)` and `delayed_response` carries `f_R` | **Code right, paper wrong (their C). Landed as a regression pin.** `tests/test_raman.py::TestRamanNormalization` asserts `∫h_R dt = 1`, `∫delayed_response dt = f_R`, and that the literal transcription misses by exactly `τ₂` — so copying eq. (10) now fails a test instead of silently rescaling every Raman gain |
+| **G7** the paper's Raman eq. (10) is unnormalized | As printed, `(τ₁²+τ₂²)/(τ₁τ₂)·e^{−t/τ₂}·sin(t/τ₁)` integrates to `τ₂ = 164.5 fs`. The code already implements the standard Agrawal prefactor `(τ₁²+τ₂²)/(τ₁τ₂²)` and `delayed_response` carries `f_R` | **Code right, paper wrong (their C). Landed as a regression pin.** `tests/test_raman.py::TestRamanNormalization` asserts `∫h_R dt = 1`, `∫delayed_response dt = f_R`, and that the literal transcription misses by exactly `τ₂`, so copying eq. (10) now fails a test instead of silently rescaling every Raman gain |
 
 > **Follow-up round (2026-11-06, review of that landing).** Four items, all
 > landed in the same uncommitted change set:
 >
-> - **G1/G2 did not reach `TaperedGNLSESolver`** — the class a taper
+> - **G1/G2 did not reach `TaperedGNLSESolver`**: the class a taper
 >   replication actually runs, which still refused the paper's grid. Both
 >   kwargs are now on it (validated at construction, forwarded to its engine),
 >   along with a grid-derived `shock_domain_ok` and the `n/a` conservation gate
@@ -555,13 +555,13 @@ femwell's and are not touched here. The four that belong to this library:
 >
 > **Also mine in this change set** (not part of G1–G7, recorded so the owner of
 > the WIP can see what moved): `photonics_helper/fiber.py`'s
-> `kw: dict[str, Any]` annotation in `WaveguideMode.to_dispersion` — a typing
+> `kw: dict[str, Any]` annotation in `WaveguideMode.to_dispersion`, a typing
 > fix only, 12 mypy errors → 0 with no behaviour change; and lint-only edits in
 > the two earlier untracked test files (`tests/test_gnlse_frame_and_shock_guard.py`
 > unused `pytest` import; `tests/test_upstream_gap_fixes.py` unused `warnings`
 > import and an unused `solver` binding) so `ruff check .` stays green.
 >
 > **Still open in that ledger, and not library work:** G8 (β₂…β₁₀, taper rule,
-> mesh, MC provenance — the paper does not publish them), plus the project-side
+> mesh, MC provenance, which the paper does not publish), plus the project-side
 > choice between dropping the shock term and the `N = 16 384 / Tmax = 272 ps`
 > grid, which is now a one-keyword decision either way.

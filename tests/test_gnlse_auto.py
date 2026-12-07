@@ -114,3 +114,65 @@ def test_propagate_auto_uses_photon_drift_with_shock():
     assert report["rounds"] == 1
     assert report["photon_drift"] <= 0.01
     assert report["drift"] > 0.01  # energy moved: old code doubled here
+
+
+# ─── propagate_auto conservation gate vs physical absorption (GAPS U7) ──────
+
+
+def _lossy_shock_solver(alpha_1m: float) -> GNLSESolver:
+    """200 fs / 250 W / 5 mm deck from the downstream U7 measurement."""
+    from photonics_helper.base import Area
+
+    beta2 = -0.1038e-24  # ps^2/m -> s^2/m
+    grid = TemporalGrid(N=4096, Tmax=Time(20e-12, "s"))
+    env = Envelope(
+        shape="sech",
+        peak_amplitude=np.sqrt(250.0),
+        pulse_width=Time(200e-15 / 1.763, "s"),
+    )
+    wave = Wave.from_envelope(env, Wavelength(2.0e-6, "m"), grid=grid)
+    fiber = Fiber(
+        n2=2.3e-17,
+        alpha=alpha_1m,
+        A_eff=Area(0.98e-12, "m^2"),
+        length=Length(5e-3, "m"),
+        gamma=2.35,
+    )
+    return GNLSESolver(
+        wave,
+        fiber,
+        np.array([beta2]),
+        include_raman=False,
+        include_self_steepening=True,
+    )
+
+
+def test_propagate_auto_does_not_judge_a_lossy_shock_run_against_a5():
+    """A5 is conserved by the lossless truncation only (GAPS U7).
+
+    With 0.3 dB/cm the photon number decays by 1 - exp(-alpha L); the pre-fix
+    code reported that physical decay as a "photon" drift and refused the run
+    for it, identically at every step count.
+    """
+    alpha = 6.91  # 1/m = 0.3 dB/cm
+    solver = _lossy_shock_solver(alpha)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        report = solver.propagate_auto(max_rounds=2, start_steps=40, nsaves=2)
+    assert report["converged"]
+    assert report["drift_metric"] == "n/a"
+    assert report["invariant"].startswith("n/a")
+    assert report["photon_drift"] is None
+    assert report["drift"] == 0.0
+    # The number the defect reported: this run's own absorption.
+    assert 1.0 - np.exp(-alpha * 5e-3) == pytest.approx(0.03396, rel=1e-3)
+
+
+def test_propagate_auto_keeps_the_photon_gate_when_lossless():
+    solver = _lossy_shock_solver(0.0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        report = solver.propagate_auto(max_rounds=1, start_steps=40, nsaves=2)
+    assert report["drift_metric"] == "photon"
+    assert report["invariant"] == "photon (A5)"
+    assert report["photon_drift"] is not None
