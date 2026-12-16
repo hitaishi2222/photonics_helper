@@ -29,8 +29,9 @@ Requires the ``[pinns]`` extra (torch).
 
 from __future__ import annotations
 
+import importlib
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Sequence
+from typing import TYPE_CHECKING, Any, Sequence
 
 import numpy as np
 
@@ -404,7 +405,7 @@ def fit_shg_autodiff(
     ``photonics-helper[pinns]`` (or ``pip install torch``).
     """
     try:
-        import torch  # ty: ignore
+        torch: Any = importlib.import_module("torch")
     except ImportError as exc:  # pragma: no cover - env dependent
         raise ImportError(
             "fit_shg_autodiff requires torch. Install with: "

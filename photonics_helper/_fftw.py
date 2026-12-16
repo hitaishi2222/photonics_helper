@@ -52,6 +52,7 @@ per-call lock/roll pattern.)
 
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import os
 import threading
@@ -65,8 +66,7 @@ import numpy as np
 _HAS_CUPY = importlib.util.find_spec("cupy") is not None
 
 try:
-    import pyfftw
-
+    pyfftw: Any = importlib.import_module("pyfftw")
     _HAS_PYFFTW = True
 except ImportError:  # pragma: no cover - exercised only on FFTW-less installs
     pyfftw = None
@@ -297,7 +297,7 @@ class _CupyBackend:
     name = "cupy"
 
     def __init__(self) -> None:
-        import cupy as cp  # ty: ignore  # lazy: CUDA runtime initialised here
+        cp = importlib.import_module("cupy")  # lazy: CUDA runtime initialised here
 
         self._cp = cp
         # Touch the device so a broken/missing GPU fails here (and triggers the
@@ -322,7 +322,7 @@ class _CupyBackend:
         b = np.asarray(b)
         n = a.shape[-1] + b.shape[-1] - 1
         try:
-            from cupyx.scipy.signal import fftconvolve as _cp_conv  # ty: ignore
+            _cp_conv = importlib.import_module("cupyx.scipy.signal").fftconvolve
 
             out = _cp_conv(cp.asarray(a), cp.asarray(b), mode="full")
         except ImportError:  # pragma: no cover - cupyx ships with cupy

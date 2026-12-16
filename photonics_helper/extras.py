@@ -1,8 +1,11 @@
 """Extra utility functions for photonics_helper."""
 
 from pathlib import Path
+from typing import Any
 
-import imageio.v2 as io  # ty: ignore
+import importlib
+
+io: Any = importlib.import_module("imageio.v2")
 
 
 def create_mode_animation(
