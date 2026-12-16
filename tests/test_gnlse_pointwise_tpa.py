@@ -27,13 +27,9 @@ STEPS = 100
 
 def _deck(*, energy: float = 2e-12, beta_tpa: float = BETA, gamma: float = 0.0):
     grid = TemporalGrid(N=256, Tmax=Time(8e-12, "s"))
-    env = Envelope.from_energy(
-        shape="sech", energy=energy, fwhm=Time(200e-15, "s")
-    )
+    env = Envelope.from_energy(shape="sech", energy=energy, fwhm=Time(200e-15, "s"))
     wave = Wave(grid=grid, envelope=env, central_wavelength=Wavelength(WL0, "m"))
-    fiber = Fiber(
-        gamma=gamma, alpha=0.0, length=Length(LENGTH, "m"), beta_tpa=beta_tpa
-    )
+    fiber = Fiber(gamma=gamma, alpha=0.0, length=Length(LENGTH, "m"), beta_tpa=beta_tpa)
     return wave, fiber
 
 
@@ -57,9 +53,7 @@ def _rel_err_vs_closed_form(
 ) -> float:
     exact = intensity0 / (1.0 + beta * intensity0 * LENGTH)
     mask = intensity0 > 1e-6 * intensity0.max()  # sech tails are 0/0, not physics
-    return float(
-        np.max(np.abs(intensity[mask] - exact[mask]) / exact[mask])
-    )
+    return float(np.max(np.abs(intensity[mask] - exact[mask]) / exact[mask]))
 
 
 @pytest.mark.parametrize("scheme", ["strang", "yoshida4"])
@@ -118,11 +112,7 @@ def test_etdrk4_keeps_fourth_order_with_2pa_in_the_remainder():
         engine.propagate(n_steps, nsaves=2)
         intensity = np.abs(engine.A) ** 2
         exact = intensity_before / (1.0 + beta * intensity_before * LENGTH)
-        errs.append(
-            float(
-                np.linalg.norm(intensity - exact) / np.linalg.norm(exact)
-            )
-        )
+        errs.append(float(np.linalg.norm(intensity - exact) / np.linalg.norm(exact)))
     order = float(-np.polyfit(np.log(steps), np.log(errs), 1)[0])
     assert order >= 3.5, f"order {order:.3f}; errors {errs}"
 
@@ -211,7 +201,7 @@ def test_gnlse_solver_passes_the_flag_through():
 
 
 def test_guard_does_not_call_a_2pa_run_lossless():
-    """"drift … with loss/TPA disabled" must not print on a run that absorbs.
+    """ "drift … with loss/TPA disabled" must not print on a run that absorbs.
 
     The lossless deck is the self-steepening one: its RK4 shock substep is not
     unitary, so with two steps it drifts by tens of percent and the guard has

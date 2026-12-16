@@ -214,7 +214,7 @@ def _hybrid_u(nu: int, V: float, r: float, target: float) -> float:
     roots = _sign_change_roots(lambda u: _hybrid_residual(nu, u, V, r), V, poles)
     if not roots:
         return float("nan")
-    return float(min(roots, key=lambda u: abs(u - target)))
+    return float(min(roots, key=lambda u: abs(float(u) - target)))
 
 
 def _te_tm_u(kind: str, V: float, r: float, m: int) -> float:

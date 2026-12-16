@@ -135,16 +135,16 @@
 </head>
 <body>
     <button class="theme-toggle" onclick="toggleTheme()">Toggle Theme</button>
-    
+
     <div class="container">
         <h1>Interactive Pulse Visualization</h1>
-        
+
         <div class="controls">
             <div class="control-group">
                 <label>Pulse Shape</label>
-                <select id="shape-select" 
-                        hx-post="/pulse" 
-                        hx-trigger="change, load" 
+                <select id="shape-select"
+                        hx-post="/pulse"
+                        hx-trigger="change, load"
                         hx-target="#plot-container"
                         hx-include="#all-sliders">
                     <option value="gaussian" selected>Gaussian</option>
@@ -159,40 +159,40 @@
                     <option value="airy">Airy</option>
                 </select>
             </div>
-            
+
             <div class="control-group">
                 <label>T₀ (fs)</label>
                 <input type="range" id="t0-slider" name="t0" min="10" max="500" value="50" step="1"
-                       hx-post="/pulse" 
-                       hx-trigger="change throttle:200ms" 
+                       hx-post="/pulse"
+                       hx-trigger="change throttle:200ms"
                        hx-target="#plot-container"
                        hx-include="#all-sliders"
                        hx-sync="this:drop">
                 <span class="value-display" id="t0-value">50 fs</span>
             </div>
-            
+
             <div class="control-group">
                 <label>Chirp</label>
                 <input type="range" id="chirp-slider" name="chirp" min="-10" max="10" value="0" step="0.1"
-                       hx-post="/pulse" 
-                       hx-trigger="change throttle:200ms" 
+                       hx-post="/pulse"
+                       hx-trigger="change throttle:200ms"
                        hx-target="#plot-container"
                        hx-include="#all-sliders"
                        hx-sync="this:drop">
                 <span class="value-display" id="chirp-value">0.00</span>
             </div>
-            
+
             <div class="control-group">
                 <label>Amplitude</label>
                 <input type="range" id="amp-slider" name="amplitude" min="0.01" max="5" value="1" step="0.01"
-                       hx-post="/pulse" 
-                       hx-trigger="change throttle:200ms" 
+                       hx-post="/pulse"
+                       hx-trigger="change throttle:200ms"
                        hx-target="#plot-container"
                        hx-include="#all-sliders"
                        hx-sync="this:drop">
                 <span class="value-display" id="amp-value">1.00</span>
             </div>
-            
+
             <div class="preset-buttons">
                 <label style="font-weight: 600; color: #555; margin-right: 10px;">Presets:</label>
                 <button class="preset-btn" onclick="setPreset('gaussian', 50, 0, 1)">Gaussian</button>
@@ -204,7 +204,7 @@
                 <button class="preset-btn" onclick="setPreset('parabolic', 50, 0, 1)">Parabolic</button>
             </div>
         </div>
-        
+
         <div id="plot-container" hx-indicator="#loading-indicator">
             <div id="loading-indicator" class="htmx-indicator" style="text-align: center; padding-top: 100px;">
                 <div class="loading-spinner"></div>
@@ -212,7 +212,7 @@
             </div>
         </div>
     </div>
-    
+
     <!-- Hidden form to collect all slider values for HTMX -->
     <form id="all-sliders" style="display:none;">
         <select name="shape" id="hidden-shape">
@@ -240,7 +240,7 @@
                 Plotly.Plots.resize(target);
             }
         });
-        
+
         // Handle errors gracefully with HTMX events
         document.body.addEventListener('htmx:beforeSwap', function(evt) {
             if (evt.detail.xhr.status === 422) {
@@ -254,42 +254,42 @@
                 evt.detail.serverResponse = '<div style="padding: 20px; text-align: center; color: red;">Server error. Please try again.</div>';
             }
         });
-        
+
         function updateValueDisplays() {
             var t0 = document.getElementById('t0-slider').value;
             var chirp = document.getElementById('chirp-slider').value;
             var amp = document.getElementById('amp-slider').value;
-            
+
             document.getElementById('t0-value').textContent = t0 + ' fs';
             document.getElementById('chirp-value').textContent = parseFloat(chirp).toFixed(2);
             document.getElementById('amp-value').textContent = parseFloat(amp).toFixed(2);
         }
-        
+
         function setPreset(shape, t0, chirp, amp) {
             document.getElementById('shape-select').value = shape;
             document.getElementById('t0-slider').value = t0;
             document.getElementById('chirp-slider').value = chirp;
             document.getElementById('amp-slider').value = amp;
-            
+
             // Update hidden form values
             document.getElementById('hidden-shape').value = shape;
             document.getElementById('hidden-t0').value = t0;
             document.getElementById('hidden-chirp').value = chirp;
             document.getElementById('hidden-amplitude').value = amp;
-            
+
             updateValueDisplays();
-            
+
             // Trigger update
             document.getElementById('shape-select').dispatchEvent(new Event('change'));
         }
-        
+
         function toggleTheme() {
             document.body.classList.toggle('dark-theme');
         }
-        
+
         // Initialize
         updateValueDisplays();
-        
+
         // Sync visible sliders with hidden form
         document.getElementById('shape-select').addEventListener('change', function() {
             document.getElementById('hidden-shape').value = this.value;

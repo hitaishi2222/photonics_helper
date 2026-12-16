@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ..base import (
+    Time,
     Wavelength,
 )
 from ..pulse import TemporalGrid
@@ -399,7 +400,6 @@ def register_callbacks(dash_app, *, dcc, html, Input, Output, State):
 
         elif layer == "layer-4-pulse":
             # Layer 4: Pulse interaction
-            from photonics_helper.base import Time
             from photonics_helper.pulse import Envelope, Wave
 
             grid = TemporalGrid(N=2**14, Tmax=Time(20e-12, "s"))

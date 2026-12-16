@@ -397,7 +397,11 @@ def plot_comparison(
         spec_db = 10 * np.log10(spec / spec.max() + 1e-30)
         ref_interp = np.interp(wl, ref_wl, ref_spec_db)
         band = ref_interp > -40.0
-        dev = float(np.median(np.abs(spec_db - ref_interp)[band])) if band.any() else float("nan")
+        dev = (
+            float(np.median(np.abs(spec_db - ref_interp)[band]))
+            if band.any()
+            else float("nan")
+        )
         deviations.append(dev)
 
     colors = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728"]
@@ -515,9 +519,7 @@ def main() -> None:
         if solver.photon_number_vs_z is not None:
             pn = solver.photon_number_vs_z
             pn_drift = (pn[-1] - pn[0]) / pn[0] * 100
-        print(
-            f"  {scheme:12s} | {elapsed:6.1f}s | photon drift {pn_drift:10.6f}%"
-        )
+        print(f"  {scheme:12s} | {elapsed:6.1f}s | photon drift {pn_drift:10.6f}%")
     print()
 
     # ── Plot ─────────────────────────────────────────────────────────────────
@@ -672,8 +674,7 @@ def main() -> None:
         if order_report.order is not None:
             print(f"   → Observed order: {order_report.order:.2f}")
             print(
-                "   → Error estimate: "
-                f"{order_report.field.diffs[-1]:.2e} (finest pair)"
+                f"   → Error estimate: {order_report.field.diffs[-1]:.2e} (finest pair)"
             )
     except Exception as e:
         print(f"   Order study failed: {e}")

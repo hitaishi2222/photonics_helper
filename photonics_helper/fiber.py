@@ -147,7 +147,9 @@ class Dispersion:
         if neff_sigma is not None:
             wl_m = np.asarray(wl_eq, dtype=float)
             d_lam = float(np.mean(np.diff(wl_m)))
-            sigma = (wl_m / C_MS) * 4.0 * float(np.mean(np.asarray(neff_sigma))) / d_lam**2
+            sigma = (
+                (wl_m / C_MS) * 4.0 * float(np.mean(np.asarray(neff_sigma))) / d_lam**2
+            )
         return cls(
             wavelengths=WavelengthArray(wl_eq, "m"),
             values=dispersion,
@@ -343,8 +345,9 @@ class PropagationConstant:
         """Callable β(ω) via spline interpolation of the stored values.
 
         Scalar input returns a Python ``float``; array input returns an
-        ``NDArray`` of the same shape. Raises ``ValueError`` when ``omega``
-        lies outside the stored ``n_eff(λ)``/ω table window.
+        ``NDArray`` of the same shape. An empty array returns an empty array.
+        Raises ``ValueError`` when ``omega`` lies outside the stored
+        ``n_eff(λ)``/ω table window.
 
         Bridges ``DispersionModel``-style usage (``beta_fn`` in
         :mod:`photonics_helper.phase_matching` and the χ⁽²⁾ solvers) without
@@ -352,6 +355,8 @@ class PropagationConstant:
         indirection.
         """
         omega_arr = np.atleast_1d(np.asarray(omega, dtype=float))
+        if omega_arr.size == 0:
+            return omega_arr
         om = np.asarray(self.omegas.as_rad_s, dtype=float)
         beta = np.asarray(self.values, dtype=float)
         if len(om) < 2:
@@ -781,15 +786,19 @@ class ZDependentDispersion:
         lam_hi = min(float(s.wavelengths.as_m.max()) for s in sections)
         if not lam_lo < lam_hi:
             raise ValueError("the sections share no common wavelength range")
-        n_lam = int(n_lambda) if n_lambda is not None else max(
-            len(s.wavelengths.as_m) for s in sections
+        n_lam = (
+            int(n_lambda)
+            if n_lambda is not None
+            else max(len(s.wavelengths.as_m) for s in sections)
         )
         lam = np.linspace(lam_lo, lam_hi, n_lam)
         omega = 2.0 * PI * C_MS / lam
         beta = np.empty((n_lam, len(sections)), dtype=float)
         for j, sec in enumerate(sections):
             n_eff = np.interp(
-                lam, np.asarray(sec.wavelengths.as_m, float), np.asarray(sec.neff, float)
+                lam,
+                np.asarray(sec.wavelengths.as_m, float),
+                np.asarray(sec.neff, float),
             )
             beta[:, j] = n_eff * omega / C_MS
         if centered:

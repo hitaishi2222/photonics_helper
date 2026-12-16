@@ -71,8 +71,7 @@ with contextlib.redirect_stdout(buffer):
 
 gate = params["spectrum_tolerance"]
 print(f"cases      = {len(result['cases'])}")
-print(f"max |delta| within gate {gate:.0e}: "
-      f"{result['max_abs_spectrum_diff'] < gate}")
+print(f"max |delta| within gate {gate:.0e}: {result['max_abs_spectrum_diff'] < gate}")
 ```
 
 ```

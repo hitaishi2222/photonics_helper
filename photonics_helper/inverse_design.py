@@ -404,7 +404,7 @@ def fit_shg_autodiff(
     ``photonics-helper[pinns]`` (or ``pip install torch``).
     """
     try:
-        import torch
+        import torch  # ty: ignore[unresolved-import]
     except ImportError as exc:  # pragma: no cover - env dependent
         raise ImportError(
             "fit_shg_autodiff requires torch. Install with: "

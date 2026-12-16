@@ -35,9 +35,7 @@ class TestFromEnergy:
     def test_energy_and_fwhm_roundtrip(self, shape):
         energy = 5.6e-12
         kw = {"super_gaussian_order": 2} if shape == "super-gaussian" else {}
-        env = Envelope.from_energy(
-            shape, energy, Time(200e-15, "s"), **kw
-        )
+        env = Envelope.from_energy(shape, energy, Time(200e-15, "s"), **kw)
         assert np.isclose(_dense_energy(env) / energy, 1.0, atol=2e-3)
         assert env.fwhm.as_fs == pytest.approx(200.0, rel=1e-9)
         assert env.measured_width().as_fs == pytest.approx(200.0, rel=1e-9)
@@ -127,9 +125,7 @@ class TestWidthMetadata:
     )
     def test_metadata_equals_measured_fwhm(self, shape):
         env = Envelope.from_fwhm(shape, 1.0, Time(200e-15, "s"))
-        assert env.measured_width().as_fs == pytest.approx(
-            env.fwhm.as_fs, rel=1e-12
-        )
+        assert env.measured_width().as_fs == pytest.approx(env.fwhm.as_fs, rel=1e-12)
         grid = TemporalGrid(N=2**12, Tmax=Time(10 * env.pulse_width.as_s, "s"))
         wave = Wave.from_envelope(env, Wavelength(1550, "nm"), grid=grid)
         assert wave.calc_width().as_fs == pytest.approx(env.fwhm.as_fs, rel=1e-12)

@@ -80,7 +80,7 @@ try:
         betas=[-0.02],
         include_self_steepening=True,
     )
-    solver.propagate(num_steps=10)          # the grid guard fires here
+    solver.propagate(num_steps=10)  # the grid guard fires here
     print("accepted")
 except ValueError as exc:
     print("rejected by", type(exc).__name__)

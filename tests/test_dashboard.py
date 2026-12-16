@@ -174,9 +174,7 @@ def test_gnlse_viewer_bounds_an_oversized_run(monkeypatch):
         (0, 50, "Wavelength must be"),  # ω = 2πc/λ → division by zero
     ],
 )
-def test_gnlse_viewer_rejects_undefined_pulse_fields(
-    monkeypatch, wl_nm, t0_fs, needle
-):
+def test_gnlse_viewer_rejects_undefined_pulse_fields(monkeypatch, wl_nm, t0_fs, needle):
     from dash import dcc, html
 
     from photonics_helper import dashboard

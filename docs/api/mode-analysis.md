@@ -69,7 +69,7 @@ untouched.
 ```python
 from photonics_helper.mode_analysis import load_modes, project_field_onto_modes
 
-modes = load_modes("exports/rib")           # solved modes
+modes = load_modes("exports/rib")  # solved modes
 res = project_field_onto_modes(E_launch, x_um, y_um, modes, lambda0=2.0)
 res.amplitudes, res.coupling_efficiency, res.residual_power
 ```

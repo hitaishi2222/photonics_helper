@@ -53,9 +53,7 @@ def test_zero_gaussian_width_is_continuous_with_lorentzian():
     # Fine sampling makes the legacy Lorentzian grid integral agree with its
     # analytic integral to much better than the 1e-6 comparison tolerance.
     t = np.linspace(0.0, 10e-12, 400001)
-    lorentzian = PhononResponse(
-        [PhononMode(shift_cm=440.0, linewidth_cm=45.0)]
-    ).h_R(t)
+    lorentzian = PhononResponse([PhononMode(shift_cm=440.0, linewidth_cm=45.0)]).h_R(t)
     limit = PhononResponse(
         [PhononMode(shift_cm=440.0, linewidth_cm=45.0, fwhm_gauss_cm=1e-9)]
     ).h_R(t)
@@ -80,10 +78,12 @@ def test_voigt_unit_area_has_analytic_cross_check():
     gamma, gauss = 45.0, 135.0
     sigma = gauss / (2.0 * np.sqrt(2.0 * np.log(2.0)))
     centre = quad(
-        lambda x: (0.5 * gamma / np.pi)
-        / (x**2 + (0.5 * gamma) ** 2)
-        * np.exp(-(x**2) / (2.0 * sigma**2))
-        / (sigma * np.sqrt(2.0 * np.pi)),
+        lambda x: (
+            (0.5 * gamma / np.pi)
+            / (x**2 + (0.5 * gamma) ** 2)
+            * np.exp(-(x**2) / (2.0 * sigma**2))
+            / (sigma * np.sqrt(2.0 * np.pi))
+        ),
         -np.inf,
         np.inf,
         epsabs=1e-12,
@@ -112,19 +112,13 @@ def test_threefold_gaussian_width_lowers_imaginary_peak_to_four_tenths():
         )
         for mode in lor_modes
     ]
-    peak_lor = np.max(
-        np.imag(grid.fft(PhononResponse(lor_modes).h_R(grid.t)))
-    )
-    peak_vgt = np.max(
-        np.imag(grid.fft(PhononResponse(vgt_modes).h_R(grid.t)))
-    )
+    peak_lor = np.max(np.imag(grid.fft(PhononResponse(lor_modes).h_R(grid.t))))
+    peak_vgt = np.max(np.imag(grid.fft(PhononResponse(vgt_modes).h_R(grid.t))))
     np.testing.assert_approx_equal(peak_vgt / peak_lor, 0.40, significant=2)
 
 
 def test_gaussian_width_survives_raman_spec_and_database(tmp_path):
-    mode = PhononMode(
-        shift_cm=440.0, linewidth_cm=45.0, fwhm_gauss_cm=135.0
-    )
+    mode = PhononMode(shift_cm=440.0, linewidth_cm=45.0, fwhm_gauss_cm=135.0)
     spec = RamanSpec(name="Voigt test", phonon_modes=[mode])
     response = spec.phonon_response
     assert response is not None

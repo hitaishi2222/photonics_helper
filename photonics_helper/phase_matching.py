@@ -54,9 +54,10 @@ plot_spectrum_with_pm_overlay — spectrum + PM vertical lines
 from __future__ import annotations
 
 import warnings
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from math import factorial
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -739,7 +740,7 @@ def mi_sideband_frequencies(
 
 
 def mi_gain_spectrum_extended(
-    beta_fn=None,
+    beta_fn: Callable[..., Any] | None = None,
     omega0: float | None = None,
     gamma: float | None = None,
     P: float | None = None,
@@ -811,6 +812,8 @@ def mi_gain_spectrum_extended(
     """
     if gamma is None or P is None:
         raise ValueError("gamma and P are required for mi_gain_spectrum_extended")
+    if beta_fn is None and betas is None:
+        raise ValueError("mi_gain_spectrum_extended requires beta_fn or betas")
     if beta_fn is not None and omega0 is None:
         if beta_fn_convention != "detuning":
             raise ValueError(
@@ -827,9 +830,11 @@ def mi_gain_spectrum_extended(
             betas_arr_ = np.atleast_1d(np.asarray(betas, dtype=float))
             beta2_est = float(betas_arr_[0])
         elif beta_fn_convention == "detuning":
+            assert beta_fn is not None
             beta2_est = _as_scalar((beta_fn(domega) + beta_fn(-domega)) / domega**2)
         else:
-            assert omega0 is not None  # validated above for mypy
+            assert omega0 is not None  # validated above
+            assert beta_fn is not None
             beta2_est = _as_scalar(
                 (
                     beta_fn(omega0 + domega)
@@ -856,6 +861,7 @@ def mi_gain_spectrum_extended(
             if j % 2 == 0:
                 D += 2.0 * beta_k * omega_arr**j / factorial(j)
     elif beta_fn_convention == "detuning":
+        assert beta_fn is not None
         D = beta_fn(omega_arr) + beta_fn(-omega_arr)
     else:
         warnings.warn(
@@ -868,6 +874,8 @@ def mi_gain_spectrum_extended(
             DeprecationWarning,
             stacklevel=2,
         )
+        assert beta_fn is not None
+        assert omega0 is not None
         beta_pump = beta_fn(omega0)
         omega_plus = omega0 + omega_arr
         omega_minus = omega0 - omega_arr
@@ -877,7 +885,7 @@ def mi_gain_spectrum_extended(
 
     # Extended MI gain: g(Ω) = √[−D(Ω)·(D(Ω) + 4γP)]
     # Gain exists when -4γP < D < 0
-    assert gamma is not None and P is not None  # narrowed above for mypy
+    assert gamma is not None and P is not None  # narrowed above
     term = -D * (D + 4 * gamma * P)
     gain = np.zeros_like(term)
     mask = term > 0
@@ -1117,8 +1125,9 @@ def _taylor_phase_max_error(
     omega_abs = omega0 + pulse.grid.w
     # Clip to adaptor support when reference grid is known
     if hasattr(adaptor, "_omega_ref"):
-        om_min = float(np.min(adaptor._omega_ref))
-        om_max = float(np.max(adaptor._omega_ref))
+        omega_ref: Any = getattr(adaptor, "_omega_ref")
+        om_min = float(np.min(omega_ref))
+        om_max = float(np.max(omega_ref))
         omega_abs = np.clip(omega_abs, om_min, om_max)
 
     beta_carrier = adaptor.beta(omega0)

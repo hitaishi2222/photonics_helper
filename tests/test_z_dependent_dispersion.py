@@ -313,7 +313,9 @@ class TestFromSectionsNodes:
             got = np.asarray(table.fn(omega, z[j]), dtype=float)
             # The table's own λ grid is this grid, so this is an identity, not a
             # fit: an interpolation bug shows up immediately.
-            assert np.allclose(got, expected, rtol=1e-12, atol=0.0)  # round-off, relative
+            assert np.allclose(
+                got, expected, rtol=1e-12, atol=0.0
+            )  # round-off, relative
 
     def test_the_table_is_a_z_interpolation_between_the_nodes(self):
         import photonics_helper.fiber as fib

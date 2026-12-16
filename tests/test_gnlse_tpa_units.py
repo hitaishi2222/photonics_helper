@@ -147,11 +147,17 @@ def test_area_hook_converts_by_area_and_area_squared() -> None:
     wave, _ = _deck(n=256)
     alpha3 = 1e-26  # m^3/W^2
     scaled = SplitStepEngine(
-        wave, physical, betas=np.array([0.0]), include_raman=False,
+        wave,
+        physical,
+        betas=np.array([0.0]),
+        include_raman=False,
         three_photon_alpha_3=alpha3,
     )
     raw = SplitStepEngine(
-        wave, engine_units, betas=np.array([0.0]), include_raman=False,
+        wave,
+        engine_units,
+        betas=np.array([0.0]),
+        include_raman=False,
     )
     assert scaled._alpha3_scalar is not None
     assert scaled._alpha3_scalar / (alpha3 / A_EFF_M2**2) == pytest.approx(
@@ -194,13 +200,23 @@ def test_gnlse_solver_passes_through_gamma_omega_and_alpha3() -> None:
     gamma_omega = lambda w: 0.05 * (1.0 + 1e-15 * np.asarray(w))  # noqa: E731
 
     engine = SplitStepEngine(
-        wave, fiber, betas=betas, include_raman=False, step_size=dz,
-        gamma_omega=gamma_omega, three_photon_alpha_3=1e-3,
+        wave,
+        fiber,
+        betas=betas,
+        include_raman=False,
+        step_size=dz,
+        gamma_omega=gamma_omega,
+        three_photon_alpha_3=1e-3,
     )
     engine.propagate(100)
     solver = GNLSESolver(
-        wave, fiber, betas=betas, include_raman=False, step_size=dz,
-        gamma_omega=gamma_omega, three_photon_alpha_3=1e-3,
+        wave,
+        fiber,
+        betas=betas,
+        include_raman=False,
+        step_size=dz,
+        gamma_omega=gamma_omega,
+        three_photon_alpha_3=1e-3,
     )
     solver.propagate(100)
 
@@ -267,13 +283,19 @@ def test_gamma_omega_warns_that_hooks_are_ignored() -> None:
     betas = np.array([-20.0, 0.0, 0.0])
     with pytest.warns(UserWarning, match="gamma_fn.*ignored"):
         SplitStepEngine(
-            wave, fiber, betas=betas, include_raman=False,
+            wave,
+            fiber,
+            betas=betas,
+            include_raman=False,
             gamma_omega=lambda w: 0.05 * np.ones_like(np.asarray(w)),
             gamma_fn=lambda z: 0.05,
         )
     with pytest.warns(UserWarning, match="a_eff_fn.*ignored"):
         SplitStepEngine(
-            wave, fiber, betas=betas, include_raman=False,
+            wave,
+            fiber,
+            betas=betas,
+            include_raman=False,
             gamma_omega=lambda w: 0.05 * np.ones_like(np.asarray(w)),
             a_eff_fn=lambda z: A_EFF_M2,
         )
@@ -281,7 +303,10 @@ def test_gamma_omega_warns_that_hooks_are_ignored() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         SplitStepEngine(
-            wave, fiber, betas=betas, include_raman=False,
+            wave,
+            fiber,
+            betas=betas,
+            include_raman=False,
             gamma_omega=lambda w: 0.05 * np.ones_like(np.asarray(w)),
         )
     assert not any("ignored" in str(w.message) for w in caught)

@@ -99,9 +99,7 @@ def test_user_warning_fires_above_threshold() -> None:
 def test_no_warning_when_residual_below_threshold() -> None:
     # A broad, low-shift mode (tau = 200 fs >> dt = 1 fs) keeps the residual
     # ~ (dt/tau)^2/12 ≈ 2e-6, below the threshold.
-    response = PhononResponse(
-        [PhononMode(shift_cm=10.0, linewidth_cm=53.0)]
-    )
+    response = PhononResponse([PhononMode(shift_cm=10.0, linewidth_cm=53.0)])
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         response.h_R(_grid_t(1.0, tmax_s=20e-12))

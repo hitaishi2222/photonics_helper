@@ -87,9 +87,7 @@ def make_pulse(N: int = 4096, Tmax_ps: float = 10.0) -> Wave:
 
 def make_fiber(pulse: Wave, length_m: float = 0.08) -> Fiber:
     spec = RamanSpec(name="Silica", raman_shift_cm=440, raman_linewidth_cm=45, fR=0.18)
-    raman = spec.response(
-        pulse.grid, fR=0.18, tau1=0.0122e-12, tau2=0.032e-12
-    )
+    raman = spec.response(pulse.grid, fR=0.18, tau1=0.0122e-12, tau2=0.032e-12)
     return Fiber.from_gamma(
         gamma=GAMMA,
         length=Length(length_m, "m"),

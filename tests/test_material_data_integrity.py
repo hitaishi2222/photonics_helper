@@ -84,6 +84,13 @@ def test_update_material_rejects_unknown_keys(tmp_path):
     assert db.get_material("X")["n2"] == 2.0
 
 
+def test_update_material_quotes_sql_keyword_columns(tmp_path):
+    db = _temp_db(tmp_path)
+    db.add_material({"name": "X", "references": "old"})
+    db.update_material("X", references="new reference")
+    assert db.get_material("X")["references"] == "new reference"
+
+
 def test_delete_material_removes_every_dependent_row(tmp_path):
     db = _temp_db(tmp_path)
     db.add_material({"name": "X"})
@@ -211,9 +218,7 @@ def test_duplicate_nk_rows_are_migrated_to_one_per_key(tmp_path):
 
     con = sqlite3.connect(path)
     try:
-        rows = con.execute(
-            "SELECT n FROM nk_data WHERE material = 'X'"
-        ).fetchall()
+        rows = con.execute("SELECT n FROM nk_data WHERE material = 'X'").fetchall()
         indexes = {r[1] for r in con.execute("PRAGMA index_list(nk_data)")}
     finally:
         con.close()

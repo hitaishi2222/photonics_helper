@@ -672,13 +672,13 @@ class RefractiveIndex:
                 raise ValueError(
                     f"Unknown axis {axis!r} (use 'extraordinary'/'ordinary')"
                 )
-            sellmeier = db.get_sellmeier(f"{material}{suffix}")  # type: ignore[arg-type]
+            sellmeier = db.get_sellmeier(f"{material}{suffix}")
             if sellmeier is None:
                 birefringent = [
                     name
                     for name in available
-                    if db.get_sellmeier(f"{name}_or") is not None  # type: ignore[arg-type]
-                    or db.get_sellmeier(f"{name}_er") is not None  # type: ignore[arg-type]
+                    if db.get_sellmeier(f"{name}_or") is not None
+                    or db.get_sellmeier(f"{name}_er") is not None
                 ]
                 raise ValueError(
                     f"No {ax} Sellmeier row '{material}{suffix}' in "
@@ -704,18 +704,23 @@ class RefractiveIndex:
             )
 
         wl_range = (sellmeier["valid_from_um"], sellmeier["valid_to_um"])
-        kwargs = dict(
-            A0=sellmeier["a0"],
-            A=sellmeier["coefficients"],
-            B=sellmeier["wavelengths"],
-            wl_from_to_in_um=wl_range,
-            n_points=n_points,
-        )
         form = sellmeier["form"]
         if form == "standard":
-            return cls.from_sellmeier(**kwargs)
+            return cls.from_sellmeier(
+                sellmeier["a0"],
+                sellmeier["coefficients"],
+                sellmeier["wavelengths"],
+                wl_range,
+                n_points=n_points,
+            )
         elif form == "alt":
-            return cls.from_alt_sellmeier(**kwargs)
+            return cls.from_alt_sellmeier(
+                sellmeier["a0"],
+                sellmeier["coefficients"],
+                sellmeier["wavelengths"],
+                wl_range,
+                n_points=n_points,
+            )
         raise ValueError(
             f"Unknown Sellmeier form {form!r} for {material} in materials.db"
         )

@@ -25,8 +25,14 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 ROOT_MD = [
-    "README.md", "CONTRIBUTING.md", "CHANGELOG.md", "ROADMAP.md",
-    "ISSUES.md", "AI-USAGE.md", "CODE_OF_CONDUCT.md", "DATABASE.md",
+    "README.md",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
+    "ROADMAP.md",
+    "ISSUES.md",
+    "AI-USAGE.md",
+    "CODE_OF_CONDUCT.md",
+    "DATABASE.md",
 ]
 EXTRA = ["examples/README.md"]
 
@@ -125,9 +131,7 @@ def check_quadrants(files: list[Path], nav: dict[str, str]) -> list[str]:
             continue
         expected = SECTIONS.get(nav.get(rel, ""))
         if expected and q != expected:
-            errors.append(
-                f"{rel}: quadrant {q!r} but nav section expects {expected!r}"
-            )
+            errors.append(f"{rel}: quadrant {q!r} but nav section expects {expected!r}")
     return errors
 
 
@@ -159,7 +163,9 @@ def check_truncated_cells(files: list[Path]) -> list[str]:
     for f in files:
         for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
             if line.lstrip().startswith("|") and TRUNCATED_CELL.search(line):
-                errors.append(f"{f.relative_to(ROOT)}:{n}: table cell ends in an ellipsis")
+                errors.append(
+                    f"{f.relative_to(ROOT)}:{n}: table cell ends in an ellipsis"
+                )
     return errors
 
 

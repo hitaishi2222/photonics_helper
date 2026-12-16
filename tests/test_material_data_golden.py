@@ -58,7 +58,12 @@ def test_row_counts_are_stable() -> None:
         ("MgF2", 2.0, 1.367835, 5e-4),  # Dodge 1984 o-ray (B=λ_res^2!)
         # Phase M Ge-Sb-Se pair (Wu/Ding/Peng, Appl. Sci. 13, 12923 (2023))
         ("GeSbSe", 2.0, 2.677601, 5e-4),  # Ge12.5Sb15Se72.5 core
-        ("GeSbSe_clad", 1.55, 2.602137, 5e-4),  # Ge15Sb10Se75 clad, -0.16 % vs Wang 2014 n0=2.598
+        (
+            "GeSbSe_clad",
+            1.55,
+            2.602137,
+            5e-4,
+        ),  # Ge15Sb10Se75 clad, -0.16 % vs Wang 2014 n0=2.598
         ("GeSbSe_clad", 2.0, 2.592004, 5e-4),
         ("GeSbSe_clad", 4.0, 2.579385, 5e-4),
     ],

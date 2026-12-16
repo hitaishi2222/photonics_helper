@@ -97,9 +97,7 @@ class TestModeAnalysisAbsoluteScale:
         off = ~np.eye(n, dtype=bool)
         # SPM slot equal in both models, XPM doubled for co-polarized modes.
         assert np.allclose(co.xpm_weights[~off], vec.xpm_weights[~off])
-        assert np.allclose(
-            co.xpm_weights[off], 2.0 * vec.xpm_weights[off], rtol=1e-12
-        )
+        assert np.allclose(co.xpm_weights[off], 2.0 * vec.xpm_weights[off], rtol=1e-12)
         assert np.allclose(
             co.coupling_tensor[off].real,
             2.0 * vec.coupling_tensor[off].real,
@@ -115,9 +113,7 @@ class TestModeAnalysisAbsoluteScale:
 
     def test_deck_exposes_gamma_reference(self):
         deck = build_multimode_deck(EXPORT, 2.0, 4, 1e-18)
-        p = overlap_tensors_from_fields(
-            load_modes(EXPORT), n2=1e-18, lambda0=2.0
-        )
+        p = overlap_tensors_from_fields(load_modes(EXPORT), n2=1e-18, lambda0=2.0)
         assert deck["gamma_reference"] == pytest.approx(float(p.gamma[0]))
         assert np.allclose(deck["gamma"], p.gamma)
         assert np.allclose(deck["A_eff"], p.A_eff)

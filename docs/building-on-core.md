@@ -142,7 +142,9 @@ for z_over_ld in (0.5, 1.0, 2.0, 4.0):
     out = propagate(field, beta2, z_over_ld * dispersion_length)
     numeric = rms_width(out) / rms_width(field)
     analytic = np.sqrt(1 + z_over_ld**2)
-    print(f"{z_over_ld:>6.1f} {numeric:>10.6f} {analytic:>10.6f} {abs(numeric - analytic):>9.2e}")
+    print(
+        f"{z_over_ld:>6.1f} {numeric:>10.6f} {analytic:>10.6f} {abs(numeric - analytic):>9.2e}"
+    )
 ```
 
 ## Step 4: validate

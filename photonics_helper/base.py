@@ -49,33 +49,48 @@ class ArithmeticMixin:
 
     def __mul__(self, other):
         if self._accepts_scalar_or_elementwise(other):
-            return self.__class__(self.value * other, self._internal_unit)
+            return self.__class__(
+                self.value * other,  # ty: ignore[too-many-positional-arguments]
+                self._internal_unit,
+            )
         return NotImplemented
 
     __rmul__ = __mul__
 
     def __add__(self, other):
         if isinstance(other, self.__class__):
-            return self.__class__(self.value + other.value, self._internal_unit)
+            return self.__class__(
+                self.value + other.value,  # ty: ignore[too-many-positional-arguments]
+                self._internal_unit,
+            )
         return NotImplemented
 
     __radd__ = __add__
 
     def __sub__(self, other):
         if isinstance(other, self.__class__):
-            return self.__class__(self.value - other.value, self._internal_unit)
+            return self.__class__(
+                self.value - other.value,  # ty: ignore[too-many-positional-arguments]
+                self._internal_unit,
+            )
         return NotImplemented
 
     def __truediv__(self, other):
         if self._accepts_scalar_or_elementwise(other):
-            return self.__class__(self.value / other, self._internal_unit)
+            return self.__class__(
+                self.value / other,  # ty: ignore[too-many-positional-arguments]
+                self._internal_unit,
+            )
         if isinstance(other, self.__class__):
             return self.value / other.value
         return NotImplemented
 
     def __rtruediv__(self, other):
         if self._accepts_scalar_or_elementwise(other):
-            return self.__class__(other / self.value, self._internal_unit)
+            return self.__class__(
+                other / self.value,  # ty: ignore[too-many-positional-arguments]
+                self._internal_unit,
+            )
         return NotImplemented
 
 

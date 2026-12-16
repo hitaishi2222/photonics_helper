@@ -682,7 +682,7 @@ _nothing yet_
   delegates. The three classes stay separate internally.
 - Docs (`quickstart`, `gnlse-physics`, `README`) updated to the new forms.
 - **`TemporalGrid.for_gnlse` + `GNLSESolver.propagate_auto`**: fission-aware grid
-  sizing (dispersive spread × soliton order) plus a converge-and-retry loop 
+  sizing (dispersive spread × soliton order) plus a converge-and-retry loop
   doubles steps on energy drift, doubles the window at fixed dt on edge-energy
   (wrap-around) detection. Returns a report dict; warns instead of raising
   when `max_rounds` is exhausted.

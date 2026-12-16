@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-import imageio.v2 as io
+import imageio.v2 as io  # ty: ignore[unresolved-import]
 
 
 def create_mode_animation(

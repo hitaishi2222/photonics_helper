@@ -50,10 +50,10 @@ What you *can* do is hold the numbers you can cite and wrap them once:
 from photonics_helper.materials import RefractiveIndex
 from photonics_helper.core.materials import Material
 
-index = RefractiveIndex.from_samples(wl_um, n, k=None)   # ≥ 4 points, λ increasing
+index = RefractiveIndex.from_samples(wl_um, n, k=None)  # ≥ 4 points, λ increasing
 material = Material(name="AsSe2", index=index, source="<citation for the table>")
-material.n_func(2.0)            # splined, range-checked (μm)
-material.valid_range_um         # (min, max) — the data's window, not a guess
+material.n_func(2.0)  # splined, range-checked (μm)
+material.valid_range_um  # (min, max) — the data's window, not a guess
 ```
 
 The result is a first-class index: it splines, it enforces

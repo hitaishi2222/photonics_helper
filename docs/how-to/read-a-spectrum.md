@@ -50,7 +50,9 @@ print()
 print(f"{'Omega rad/ps':>12} {'absolute THz':>13} {'wavelength nm':>14}")
 for detuning_rad_ps in (-40.0, -20.0, 0.0, 20.0, 40.0):
     omega = omega0 + detuning_rad_ps * 1e12
-    print(f"{detuning_rad_ps:>12.1f} {omega / (2 * np.pi) * 1e-12:>13.2f} {2 * np.pi * c / omega * 1e9:>14.2f}")
+    print(
+        f"{detuning_rad_ps:>12.1f} {omega / (2 * np.pi) * 1e-12:>13.2f} {2 * np.pi * c / omega * 1e9:>14.2f}"
+    )
 ```
 
 ```
@@ -73,7 +75,9 @@ and 25.10 nm wide on the blue side, and the asymmetry grows as you move out.
 ```python
 for detuning_rad_ps in (20.0, 40.0):
     omega = detuning_rad_ps * 1e12
-    print(f"Omega={detuning_rad_ps:>5.1f} rad/ps -> {2 * np.pi * c / omega * 1e9:.0f} nm")
+    print(
+        f"Omega={detuning_rad_ps:>5.1f} rad/ps -> {2 * np.pi * c / omega * 1e9:.0f} nm"
+    )
 ```
 
 ```

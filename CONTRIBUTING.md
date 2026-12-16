@@ -13,18 +13,21 @@ cd photonics_helper
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev,plotting,webapp,examples]"
+pre-commit install
 ```
 
 Optional: `pip install -e ".[dev,all,fftw]"` to exercise the FFTW backend.
 
 ## Gates
 
-Every change must pass all three; CI runs them across Python 3.12/3.13 and with
-and without `pyfftw`.
+Every change must pass all of these; pre-commit runs the same checks locally
+(ruff format, ruff check, ty check, pytest), and CI runs them across Python
+3.12/3.13 and with and without `pyfftw`.
 
 ```sh
+ruff format --check .   # formatting
 ruff check .            # lint
-mypy photonics_helper   # types (0 errors expected)
+ty check photonics_helper   # types (0 errors expected)
 pytest -q               # tests
 ```
 
@@ -108,7 +111,7 @@ the point is agreement with physics, not with another code.
   compared, so copy it from a real run.
 - If you touch `examples/`, run `python scripts/build_gallery.py` and commit the
   regenerated `docs/gallery.md` and `docs/examples/`.
-- Type hints everywhere; the package ships `py.typed` and must keep `mypy` clean.
+- Type hints everywhere; the package ships `py.typed` and must keep `ty` clean.
 - Units are classes: accept and return them at public boundaries (see the
   README's "Units are classes" section).
 - Prefer analytic checks and limiting cases in tests over snapshot-only tests.

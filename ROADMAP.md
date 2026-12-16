@@ -47,7 +47,7 @@ originally planned and now delivered.
 - **χ⁽²⁾ nonlinear optics** ✅: `chi2` SHG/SFG/DFG RK4IP solver, QPM grating, `Lambda_qpm`, textbook `tanh²(κL)` reproduction
 - **GPU FFT backend** ✅: opt-in cupy path (`PHOTONICS_FFT_BACKEND=cupy`) with transparent CPU fallback and a benchmark
 - **Unified dashboard** ✅: `photonics_helper.dashboard.app()` combines the Raman Explorer and an interactive GNLSE result viewer
-- **Release engineering** ✅: PyPI Trusted Publishing, Zensical API docs, and a Python 3.12/3.13 × ±pyfftw CI matrix (ruff + mypy gates)
+- **Release engineering** ✅: PyPI Trusted Publishing, Zensical API docs, and a Python 3.12/3.13 × ±pyfftw CI matrix (ruff + ty gates)
 - **Chalcogenide Materials** ✅
   - GeAsSe added (n₂=6e-18 m²/W, 44 materials total)
   - Suitable for soliton fission in chalcogenide waveguides

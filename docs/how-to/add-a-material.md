@@ -56,7 +56,7 @@ from photonics_helper.base import Wavelength
 
 c = 2.99792458e8
 omega0 = Wavelength(1550, "nm").to_omega().as_rad_s
-d_omega = 2 * np.pi * 1e12          # 1 THz spacing
+d_omega = 2 * np.pi * 1e12  # 1 THz spacing
 
 
 def beta(omega):
@@ -64,7 +64,9 @@ def beta(omega):
     return silica.n_func(wavelength_um) * omega / c
 
 
-beta2 = (beta(omega0 + d_omega) - 2 * beta(omega0) + beta(omega0 - d_omega)) / d_omega**2
+beta2 = (
+    beta(omega0 + d_omega) - 2 * beta(omega0) + beta(omega0 - d_omega)
+) / d_omega**2
 
 print(f"beta2 = {beta2 * 1e27:.2f} ps^2/km")
 ```
@@ -100,7 +102,7 @@ pulse = Wave(
 solver = GNLSESolver(
     pulse=pulse,
     fiber=Fiber.from_gamma(gamma=1.3e-3, length=Length(0.01, "m")),
-    betas=[beta2 * 1e24],              # ps^2/m, the engine's unit
+    betas=[beta2 * 1e24],  # ps^2/m, the engine's unit
     include_raman=False,
 )
 solver.propagate(num_steps=50, nsaves=None)  # keep every step

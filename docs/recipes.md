@@ -14,8 +14,8 @@ complete on its own, except the last one, which continues from the
 from photonics_helper import Wavelength
 
 wl = Wavelength(1550, "nm")
-print(wl.to_freq().as_THz)     # 193.4
-print(wl.to_energy().as_eV)    # 0.8
+print(wl.to_freq().as_THz)  # 193.4
+print(wl.to_energy().as_eV)  # 0.8
 ```
 
 ```
@@ -84,7 +84,7 @@ envelope = Envelope.from_fwhm_peak_power(
     "sech", Power(1, "kW"), Time(50, "fs"), Area(80, "um^2")
 )
 pulse = Wave.from_envelope(envelope, Wavelength(1550, "nm"))
-pulse = pulse.to_engine_units(Area(80, "um^2"))   # W-safe amplitudes
+pulse = pulse.to_engine_units(Area(80, "um^2"))  # W-safe amplitudes
 solver = GNLSESolver(
     pulse=pulse,
     fiber=Fiber.from_gamma(gamma=1e-3, length=Length(0.01, "m")),

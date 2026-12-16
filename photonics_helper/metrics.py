@@ -65,9 +65,7 @@ class Span:
     bin_nm: float = float("nan")
 
 
-def to_wavelength_density(
-    wavelength_nm: NDArray, spectrum: NDArray
-) -> NDArray:
+def to_wavelength_density(wavelength_nm: NDArray, spectrum: NDArray) -> NDArray:
     """``S_ν → S_λ``: multiply by ``|dω/dλ| = 2πc/λ²`` (λ in metres)."""
     wl_m = np.asarray(wavelength_nm, dtype=float) * 1e-9
     return np.asarray(spectrum, dtype=float) * (2.0 * np.pi * C_MS / wl_m**2)

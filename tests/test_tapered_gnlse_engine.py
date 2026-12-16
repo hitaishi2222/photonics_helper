@@ -494,8 +494,11 @@ class TestSplitStepEngineZDependent:
 class TestTaperedConservationGuardPredicate:
     """The tapered verdict must agree with the engine's drift warning (§10.4 item 16)."""
 
-    @pytest.mark.parametrize("switch", [{"alpha_w": 0.3}, {"three_photon_alpha_3": 1e-6}],
-                             ids=["alpha_w", "three_photon"])
+    @pytest.mark.parametrize(
+        "switch",
+        [{"alpha_w": 0.3}, {"three_photon_alpha_3": 1e-6}],
+        ids=["alpha_w", "three_photon"],
+    )
     def test_active_loss_is_not_reported_as_lossless(self, switch):
         pulse, fiber = _make_tapered_setup()
         fiber.alpha = 0.0

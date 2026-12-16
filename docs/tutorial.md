@@ -28,10 +28,10 @@ from photonics_helper.base import Length, Time, Wavelength
 from photonics_helper.gnlse import Fiber, GNLSESolver
 from photonics_helper.pulse import Envelope, TemporalGrid, Wave
 
-FWHM_PS = 0.050            # pulse full width at half maximum
-BETA2_PS2_PER_M = -0.12    # group-velocity dispersion, anomalous
-GAMMA_PER_W_M = 1.0        # nonlinear coefficient
-LENGTH_M = 0.010           # 10 mm of fiber
+FWHM_PS = 0.050  # pulse full width at half maximum
+BETA2_PS2_PER_M = -0.12  # group-velocity dispersion, anomalous
+GAMMA_PER_W_M = 1.0  # nonlinear coefficient
+LENGTH_M = 0.010  # 10 mm of fiber
 ```
 
 `np` is used later for the check. Nothing has been simulated yet.
@@ -42,11 +42,11 @@ Two derived quantities decide everything about a soliton: the dispersion length
 `L_D` and the fundamental peak power `P0`.
 
 ```python
-T0_PS = FWHM_PS / 1.763                     # sech T0 from FWHM
+T0_PS = FWHM_PS / 1.763  # sech T0 from FWHM
 L_D_MM = T0_PS**2 / abs(BETA2_PS2_PER_M) * 1e3
 P0_W = abs(BETA2_PS2_PER_M) / (GAMMA_PER_W_M * T0_PS**2)
 
-print(f"T0   = {T0_PS*1e3:.2f} fs")
+print(f"T0   = {T0_PS * 1e3:.2f} fs")
 print(f"L_D  = {L_D_MM:.2f} mm")
 print(f"P0   = {P0_W:.2f} W")
 ```
@@ -141,6 +141,7 @@ def propagate(n_squared, shock=False):
     )
     s.propagate(num_steps=1000)
     return p, s
+
 
 for n_squared, shock in ((1.0, False), (9.0, False), (9.0, True)):
     p, s = propagate(n_squared, shock)

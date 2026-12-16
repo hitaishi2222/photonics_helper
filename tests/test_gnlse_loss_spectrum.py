@@ -18,9 +18,7 @@ LENGTH = 0.02
 
 def _deck(n: int = 256, length: float = LENGTH):
     grid = TemporalGrid(N=n, Tmax=Time(8e-12, "s"))
-    env = Envelope.from_energy(
-        shape="sech", energy=1e-12, fwhm=Time(200e-15, "s")
-    )
+    env = Envelope.from_energy(shape="sech", energy=1e-12, fwhm=Time(200e-15, "s"))
     wave = Wave(grid=grid, envelope=env, central_wavelength=Wavelength(WL0, "m"))
     fiber = Fiber(gamma=0.0, alpha=0.0, length=Length(length, "m"))
     return wave, grid, fiber
@@ -132,12 +130,17 @@ def test_alpha_w_refuses_double_counting_and_bad_bins():
         SplitStepEngine(wave, fiber, betas=np.array([0.0]), alpha_w=0.1)
     with pytest.raises(TypeError, match="channel_alpha"):
         SplitStepEngine(
-            wave, Fiber(gamma=0.0), betas=np.array([0.0]), alpha_w=0.1,
+            wave,
+            Fiber(gamma=0.0),
+            betas=np.array([0.0]),
+            alpha_w=0.1,
             channel_alpha=np.array([0.1]),
         )
     for bad in (np.full(wave.grid.N, -0.1), np.full(wave.grid.N, np.nan)):
         with pytest.raises(ValueError, match="finite and non-negative"):
-            SplitStepEngine(wave, fiber=Fiber(gamma=0.0), betas=np.array([0.0]), alpha_w=bad)
+            SplitStepEngine(
+                wave, fiber=Fiber(gamma=0.0), betas=np.array([0.0]), alpha_w=bad
+            )
     with pytest.raises(ValueError, match="must match the grid"):
         SplitStepEngine(
             wave, Fiber(gamma=0.0), betas=np.array([0.0]), alpha_w=np.zeros(3)
@@ -155,7 +158,9 @@ def _guard_messages(**kwargs) -> list[str]:
     below adds exactly one switch to that deck and asks what the guard says.
     """
     fiber_kwargs = {
-        key: kwargs.pop(key) for key in ("alpha", "beta_tpa", "sigma_tpa") if key in kwargs
+        key: kwargs.pop(key)
+        for key in ("alpha", "beta_tpa", "sigma_tpa")
+        if key in kwargs
     }
     wave, _, _ = _deck(n=256, length=LENGTH)
     fiber_kwargs.setdefault("alpha", 0.0)
@@ -286,6 +291,8 @@ def test_strang_and_etdrk4_agree_on_an_alpha_z_deck():
 def test_zero_alpha_stays_lossless():
     engine, _ = _engine(20)
     engine.propagate(20, nsaves=2)
-    e_in = float(np.sum(np.abs(engine.evolution[0].envelope_field) ** 2) * engine.grid.dt)
+    e_in = float(
+        np.sum(np.abs(engine.evolution[0].envelope_field) ** 2) * engine.grid.dt
+    )
     e_out = float(np.sum(np.abs(engine.A) ** 2) * engine.grid.dt)
     assert np.isclose(e_out, e_in, rtol=1e-12)

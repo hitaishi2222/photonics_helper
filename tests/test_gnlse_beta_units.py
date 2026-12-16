@@ -201,7 +201,6 @@ def test_tapered_solver_accepts_betas_unit():
             betas_unit="s^k/m",
         )
 
-
     assert solver.betas_unit == "s^k/m"
 
     # ...and the default is silent, and a bogus value is still refused.

@@ -29,7 +29,9 @@ BETAS = np.array([BETA2 * 1e24, 0.0])  # ps^2/m, ps^3/m
 
 def _pulse(N: int, Tmax_s: float) -> Wave:
     grid = TemporalGrid(N=N, Tmax=Time(Tmax_s, "s"))
-    env = Envelope(shape="sech", peak_amplitude=np.sqrt(PEAK_POWER), pulse_width=Time(T0, "s"))
+    env = Envelope(
+        shape="sech", peak_amplitude=np.sqrt(PEAK_POWER), pulse_width=Time(T0, "s")
+    )
     return Wave(grid=grid, envelope=env, central_wavelength=Wavelength(WL0, "m"))
 
 

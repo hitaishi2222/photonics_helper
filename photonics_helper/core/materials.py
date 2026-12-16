@@ -162,7 +162,7 @@ def _fill_from_sellmeier(
         suffix = "_or" if axis.lower() in ("ordinary", "o") else "_er"
         candidates.insert(0, f"{name}{suffix}")
     for candidate in candidates:
-        row = db.get_sellmeier(candidate)  # type: ignore[arg-type]
+        row = db.get_sellmeier(candidate)
         if not row:
             continue
         if source is None:
@@ -190,7 +190,7 @@ def _fill_from_nk_sources(
     db: MaterialsDatabase, name: str, source: str | None, license_id: str | None
 ) -> tuple[str | None, str | None]:
     """Fill from the first licensed tabulated-data source."""
-    for source_key in db.list_nk_sources(name):  # type: ignore[arg-type]
+    for source_key in db.list_nk_sources(name):
         prov = db.get_provenance(source_key)
         if not prov or not prov.get("license"):
             continue

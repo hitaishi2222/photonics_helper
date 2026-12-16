@@ -281,9 +281,7 @@ def test_spectral_alpha3_energy_closure_and_legacy_residual():
     energy = np.asarray(engine.energy_vs_z)
     delta = float(energy[-1] - energy[0])
     spectral_residual = abs((delta + engine.w3pa_spectral) / energy[0])
-    legacy_residual = abs(
-        (delta + a3_center * engine.w3pa_energy) / energy[0]
-    )
+    legacy_residual = abs((delta + a3_center * engine.w3pa_energy) / energy[0])
     assert spectral_residual <= 1e-6
     # Demonstration that the old constant-coefficient closure is not spectral.
     assert legacy_residual > 1e-6
@@ -298,6 +296,8 @@ def test_etdrk4_full_beta_gamma_omega_spectral_alpha3_is_fourth_order():
     errors = []
     for n_steps in steps:
         field = np.asarray(_mixed_engine(n_steps, "etdrk4", a3_w).A)
-        errors.append(float(np.linalg.norm(field - reference) / np.linalg.norm(reference)))
+        errors.append(
+            float(np.linalg.norm(field - reference) / np.linalg.norm(reference))
+        )
     order = float(-np.polyfit(np.log(steps), np.log(errors), 1)[0])
     assert order >= 3.9, f"order {order:.3f}; field errors {errors}"

@@ -16,12 +16,8 @@ from photonics_helper.pulse import Envelope, TemporalGrid, Wave
 
 def _engine(steps: int, n: int = 256):
     grid = TemporalGrid(N=n, Tmax=Time(8e-12, "s"))
-    env = Envelope.from_energy(
-        shape="sech", energy=10e-12, fwhm=Time(200e-15, "s")
-    )
-    wave = Wave(
-        grid=grid, envelope=env, central_wavelength=Wavelength(1550e-9, "m")
-    )
+    env = Envelope.from_energy(shape="sech", energy=10e-12, fwhm=Time(200e-15, "s"))
+    wave = Wave(grid=grid, envelope=env, central_wavelength=Wavelength(1550e-9, "m"))
     fiber = Fiber(gamma=0.05, length=Length(1e-3, "m"))
     return SplitStepEngine(
         wave,

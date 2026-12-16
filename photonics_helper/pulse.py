@@ -387,9 +387,7 @@ class Envelope:
                 "use the numerical integral or a canonical shape."
             ) from exc
 
-    def to_engine_units(
-        self, A_eff: Area, refractive_index: float = 1.0
-    ) -> Envelope:
+    def to_engine_units(self, A_eff: Area, refractive_index: float = 1.0) -> Envelope:
         """Convert a field-unit (V/m) envelope to the engine's √W units.
 
         The GNLSE engines use ``|A|²`` in watts, while
@@ -1390,7 +1388,7 @@ class ElectricField:
     @property
     def intensity(self) -> NDArray:
         """Instantaneous intensity ``½·n·c·ε₀·|E|²`` in W/m² (single-sourced scale)."""
-        # asarray: scale·array returns Any under newer mypy stub drifts (2.3).
+        # asarray: scale·array returns Any under newer type-checker stub drifts.
         return np.asarray(self.intensity_scale * np.abs(self.field) ** 2)
 
     @property

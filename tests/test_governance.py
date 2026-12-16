@@ -56,8 +56,9 @@ def test_building_on_core_guide_exists() -> None:
 def test_contributing_guide_covers_setup_and_gates() -> None:
     text = (ROOT / "CONTRIBUTING.md").read_text()
     for required in (
+        "ruff format --check .",
         "ruff check",
-        "mypy photonics_helper",
+        "ty check photonics_helper",
         "pytest",
         "update_api_snapshot.py",
     ):

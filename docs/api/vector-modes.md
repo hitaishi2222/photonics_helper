@@ -13,11 +13,14 @@ OAM and polarisation splitting (gap A1).
 from photonics_helper.vector_modes import vector_modes
 
 modes = vector_modes(
-    n_core=2.65, n_clad=1.0, radius_um=0.4, wavelength_um=2.0,
+    n_core=2.65,
+    n_clad=1.0,
+    radius_um=0.4,
+    wavelength_um=2.0,
     kinds=["HE11", "TE01", "TM01", "HE21", "EH11", "HE31", "EH21"],
 )
 for m in modes:
-    print(m.kind, m.ell, m.u, m.n_eff, m.beta)   # beta in rad/m
+    print(m.kind, m.ell, m.u, m.n_eff, m.beta)  # beta in rad/m
 ```
 
 ## Contract

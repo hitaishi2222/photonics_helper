@@ -61,7 +61,9 @@ class TestRamanSpec:
         as2s3 = RamanSpec.from_database("As2S3").response()  # Xiong 2009, measured
         assert as2s3.tau1 == pytest.approx(15.5e-15, rel=1e-6)
         assert as2s3.tau2 == pytest.approx(230.5e-15, rel=1e-6)
-        as2se3 = RamanSpec.from_database("As2Se3").response()  # 23 / 164.5 fs, not 17.1 / 177
+        as2se3 = RamanSpec.from_database(
+            "As2Se3"
+        ).response()  # 23 / 164.5 fs, not 17.1 / 177
         assert as2se3.tau1 == pytest.approx(23e-15, rel=1e-6)
         assert as2se3.tau2 == pytest.approx(164.5e-15, rel=1e-6)
         # an explicit override still wins
@@ -71,7 +73,9 @@ class TestRamanSpec:
         # a material with no published pair still gets the derived one
         spec = RamanSpec.from_database("GeAsSe")
         derived = spec.response()
-        assert derived.tau1 == pytest.approx(1 / (2 * 3.141592653589793 * spec.raman_shift_Hz), rel=1e-6)
+        assert derived.tau1 == pytest.approx(
+            1 / (2 * 3.141592653589793 * spec.raman_shift_Hz), rel=1e-6
+        )
 
     def test_from_database_with_fallback(self):
         """Test fallback values when material not in database."""

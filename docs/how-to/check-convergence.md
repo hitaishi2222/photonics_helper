@@ -23,7 +23,9 @@ from photonics_helper.gnlse import Fiber, GNLSESolver
 from photonics_helper.pulse import Envelope, TemporalGrid, Wave
 
 grid = TemporalGrid(N=2**10, Tmax=Time(4e-12, "s"))
-envelope = Envelope.from_fwhm("sech", peak_amplitude=np.sqrt(100.0), fwhm=Time(50, "fs"))
+envelope = Envelope.from_fwhm(
+    "sech", peak_amplitude=np.sqrt(100.0), fwhm=Time(50, "fs")
+)
 pulse = Wave(grid=grid, envelope=envelope, central_wavelength=Wavelength(1550, "nm"))
 
 solver = GNLSESolver(
@@ -35,7 +37,7 @@ solver = GNLSESolver(
 )
 solver.propagate(num_steps=100)
 
-diag = solver.verify_convergence(warn=False)   # prints the table below
+diag = solver.verify_convergence(warn=False)  # prints the table below
 print("converged:", diag.converged)
 ```
 

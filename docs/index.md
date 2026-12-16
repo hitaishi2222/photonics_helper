@@ -16,8 +16,8 @@ pip install photonics-helper
 from photonics_helper import Wavelength
 
 wl = Wavelength(1550, "nm")
-print(wl.to_freq().as_THz)     # 193.4
-print(wl.to_energy().as_eV)    # 0.8
+print(wl.to_freq().as_THz)  # 193.4
+print(wl.to_energy().as_eV)  # 0.8
 ```
 
 ## Start here

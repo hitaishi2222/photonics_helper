@@ -268,9 +268,7 @@ class TestFWM:
             assert np.all((eta >= 0.0) & (eta <= 1.0))
         # Δβ = 0 keeps today's value: sin²(γ·P·L_eff)
         center = 25
-        assert lo.efficiency[center] == pytest.approx(
-            np.sin(gamma * 1.0 * 0.01) ** 2
-        )
+        assert lo.efficiency[center] == pytest.approx(np.sin(gamma * 1.0 * 0.01) ** 2)
 
     def test_scan_is_continuous_across_zero_detuning(self, omega0, beta2, gamma):
         """No power-dependent notch: the peak stays a peak."""
@@ -278,9 +276,7 @@ class TestFWM:
 
         beta_fn = make_beta2_only(beta2, omega0)
         grid = np.linspace(omega0 - 2e13, omega0 + 2e13, 51)
-        eta = scan_fwm_detuning(
-            beta_fn, omega0, grid, 1.0, gamma, L=0.01
-        ).efficiency
+        eta = scan_fwm_detuning(beta_fn, omega0, grid, 1.0, gamma, L=0.01).efficiency
         center = 25
         assert eta[center] >= eta[center - 1]
         assert eta[center] >= eta[center + 1]
@@ -1302,6 +1298,18 @@ class TestPropagationConstantBeta:
         result = pc.beta(omegas)
         assert isinstance(result, np.ndarray)
         assert result.shape == omegas.shape
+
+    def test_empty_slice_returns_empty_array(self, omega0):
+        from photonics_helper.base import AngularFrequencyArray
+        from photonics_helper.fiber import PropagationConstant as PC
+
+        omegas = omega0 + np.linspace(-3e12, 3e12, 9)
+        pc = PC.beta_from_neff(
+            2.0 + 1e-4 * np.arange(9), AngularFrequencyArray(omegas, "rad/s")
+        )
+        empty = pc.beta(omegas[np.array([], dtype=int)])
+        assert isinstance(empty, np.ndarray)
+        assert empty.shape == (0,)
 
     def test_out_of_range_raises(self, omega0):
         from photonics_helper.base import AngularFrequencyArray

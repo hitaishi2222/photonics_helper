@@ -52,9 +52,11 @@ def _n(wl_um: float) -> float:
 def _beta_abs(omega):
     """β(ω) = n(ω)·ω/c, SI."""
     wl_um = 2 * np.pi * C / np.asarray(omega, dtype=float) * 1e6
-    return np.array([_n(float(w)) for w in np.atleast_1d(wl_um)]) * np.atleast_1d(
-        omega
-    ) / C
+    return (
+        np.array([_n(float(w)) for w in np.atleast_1d(wl_um)])
+        * np.atleast_1d(omega)
+        / C
+    )
 
 
 def _pulse(grid, power=50.0, width_fs=50.0):

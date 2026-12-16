@@ -391,7 +391,9 @@ def _vector_engine(engine_cls, grid, fiber, dz, seed: int = 0):
 
 
 class TestSignedAlphaAndSnapshots:
-    @pytest.mark.parametrize("engine_cls", [VectorSplitStepEngine, RandomBirefringenceEngine])
+    @pytest.mark.parametrize(
+        "engine_cls", [VectorSplitStepEngine, RandomBirefringenceEngine]
+    )
     def test_default_is_two_snapshots_like_the_scalar_engine(self, engine_cls):
         grid = _grid()
         engine = _vector_engine(engine_cls, grid, _fiber(0.07), 0.01)
@@ -400,7 +402,9 @@ class TestSignedAlphaAndSnapshots:
         engine.propagate(7, nsaves=None)  # the explicit all-step diagnostic
         assert len(engine.evolution_x) == 8
 
-    @pytest.mark.parametrize("engine_cls", [VectorSplitStepEngine, RandomBirefringenceEngine])
+    @pytest.mark.parametrize(
+        "engine_cls", [VectorSplitStepEngine, RandomBirefringenceEngine]
+    )
     @pytest.mark.parametrize("alpha", [-2.0, 2.0])
     def test_alpha_is_a_signed_amplitude_factor(self, engine_cls, alpha):
         grid = _grid()
@@ -415,7 +419,9 @@ class TestSignedAlphaAndSnapshots:
         e = engine.energy_vs_z
         assert e[-1] / e[0] == pytest.approx(np.exp(-alpha * 0.07), abs=1e-3)
 
-    @pytest.mark.parametrize("engine_cls", [VectorSplitStepEngine, RandomBirefringenceEngine])
+    @pytest.mark.parametrize(
+        "engine_cls", [VectorSplitStepEngine, RandomBirefringenceEngine]
+    )
     def test_snapshots_record_the_propagated_distance(self, engine_cls):
         length, steps, nsaves, alpha = 0.07, 7, 5, 2.0
         grid = _grid()
@@ -435,7 +441,9 @@ class TestSignedAlphaAndSnapshots:
             engine.energy_vs_z / engine.energy_vs_z[0], np.exp(-alpha * z), rtol=1e-6
         )
 
-    @pytest.mark.parametrize("engine_cls", [VectorSplitStepEngine, RandomBirefringenceEngine])
+    @pytest.mark.parametrize(
+        "engine_cls", [VectorSplitStepEngine, RandomBirefringenceEngine]
+    )
     def test_second_propagate_restarts_from_the_input(self, engine_cls):
         grid = _grid()
         engine = _vector_engine(engine_cls, grid, _fiber(1.0), 0.05)

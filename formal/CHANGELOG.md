@@ -836,5 +836,3 @@ general-`N` transcription of the shipped `_rk4ip_step`.
 `L = 0` ⇒ classical RK4, scalar order-4, engine benchmark vs `strang` /
 `etdrk4`, distance advanced, energy drift O(dz⁴), (A5) conservation with
 Raman + shock, scope guard, and `GNLSESolver` scheme passthrough.
-
-

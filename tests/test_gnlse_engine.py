@@ -137,7 +137,10 @@ def _alpha_deck(*, alpha: float = 0.0, length_m: float = 10.0):
     pulse = Wave(grid=grid, envelope=env, central_wavelength=Wavelength(1550, "nm"))
     fiber = Fiber(gamma=0.0, alpha=alpha, length=Length(length_m, "m"))
     return SplitStepEngine(
-        pulse, fiber, betas=np.array([0.0]), include_raman=False,
+        pulse,
+        fiber,
+        betas=np.array([0.0]),
+        include_raman=False,
         step_size=Length(length_m / 7, "m"),
     )
 

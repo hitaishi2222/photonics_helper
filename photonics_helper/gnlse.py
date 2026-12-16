@@ -422,7 +422,7 @@ class Fiber:
         a = self.a_eff.as_m2
         if a <= 0:
             raise ValueError(f"Fiber.a_eff must be positive, got {a!r} m^2")
-        return a ** -power
+        return a**-power
 
     @property
     def beta_tpa_engine(self) -> float:
@@ -1453,9 +1453,7 @@ class SplitStepEngine:
         gamma_omega: NDArray | Callable[[NDArray], NDArray] | None = None,
         gamma_omega_naive: bool = False,
         three_photon_alpha_3: float | Callable[[NDArray], NDArray] | None = None,
-        alpha_w: (
-            float | NDArray | Callable[[NDArray], NDArray] | None
-        ) = None,
+        alpha_w: (float | NDArray | Callable[[NDArray], NDArray] | None) = None,
     ):
         self.pulse = pulse
         self.fiber = fiber
@@ -1709,7 +1707,11 @@ class SplitStepEngine:
                 "gamma/gamma_fn for the harmonic run, or drop "
                 "include_third_harmonic."
             )
-        if self.include_third_harmonic and self.gamma_fn is None and self._a_eff_fn is None:
+        if (
+            self.include_third_harmonic
+            and self.gamma_fn is None
+            and self._a_eff_fn is None
+        ):
             # Inert flag, the include_tpa precedent: a flag that silently does
             # nothing is a trap. Only a *static* zero γ is accused — a γ(z)
             # that happens to start at zero is a legitimate ramp.
@@ -2036,12 +2038,11 @@ class SplitStepEngine:
             # default) follows the table's own ``out_of_range`` policy, so a
             # table that opts into raising still raises; ``False`` raises on any
             # out-of-table sample; ``True`` holds the edge and warns.
-            if self._dispersion_profile is not None and hasattr(
-                self._dispersion_profile, "omegas"
-            ):
+            profile: Any = self._dispersion_profile
+            if profile is not None and hasattr(profile, "omegas"):
                 omega_min, omega_max = (
-                    float(min(self._dispersion_profile.omegas)),
-                    float(max(self._dispersion_profile.omegas)),
+                    float(min(profile.omegas)),
+                    float(max(profile.omegas)),
                 )
                 clipped_mask = (omega_abs < omega_min) | (omega_abs > omega_max)
                 fraction_clipped = clipped_mask.sum() / len(omega_abs)
@@ -2462,7 +2463,10 @@ class SplitStepEngine:
             half_phase: NDArray
             if self.conserving_shock:
                 assert P_inst is not None and P_del is not None  # narrowed above
-                half_phase = (0.5j * gamma * P_inst + 0.5j * abs(gamma) * P_del) * dz
+                half_phase = np.asarray(
+                    (0.5j * gamma * P_inst + 0.5j * abs(gamma) * P_del) * dz,
+                    dtype=complex,
+                )
             else:
                 half_phase = 0.5j * gamma * P_NL * dz
             A_state: NDArray = np.asarray(A * np.exp(half_phase), dtype=complex)
@@ -2498,9 +2502,7 @@ class SplitStepEngine:
             # No shock, but the harmonic source still needs the same symmetric
             # placement against the exact Kerr/Raman phase it cannot enter:
             # half phase, source RK4, trailing half phase.
-            A_state = np.asarray(
-                A * np.exp(0.5j * gamma * P_NL * dz), dtype=complex
-            )
+            A_state = np.asarray(A * np.exp(0.5j * gamma * P_NL * dz), dtype=complex)
             A_state = self._third_harmonic_correction(A_state, gamma, dz)
             P_final = self._nl_intensity(np.abs(A_state) ** 2, h_R_fft)
             A = A_state * np.exp(0.5j * gamma * P_final * dz)
@@ -2539,12 +2541,9 @@ class SplitStepEngine:
 
     def _get_omega_bounds(self) -> tuple[float, float]:
         """Return (omega_min, omega_max) from the dispersion profile, or a wide default."""
-        if self._dispersion_profile is not None and hasattr(
-            self._dispersion_profile, "omegas"
-        ):
-            return float(min(self._dispersion_profile.omegas)), float(
-                max(self._dispersion_profile.omegas)
-            )
+        profile: Any = self._dispersion_profile
+        if profile is not None and hasattr(profile, "omegas"):
+            return float(min(profile.omegas)), float(max(profile.omegas))
         # Fallback: wide range around carrier
         return self.omega0 - 5e15, self.omega0 + 5e15
 
@@ -2555,7 +2554,7 @@ class SplitStepEngine:
         """
         if order < 2:
             raise ValueError(f"order must be >= 2, got {order}")
-        profile = self._dispersion_profile
+        profile: Any = self._dispersion_profile
         if profile is not None and hasattr(profile, "get_betas_at_z"):
             betas = profile.get_betas_at_z(z, order=order, omega0=self.omega0)
             if order == 2:
@@ -2846,14 +2845,10 @@ class SplitStepEngine:
         """Instantaneous 3PA energy-loss rate, including spectral weighting."""
         intensity = np.abs(A) ** 2
         if self._alpha3_scalar is not None:
-            return float(
-                self._alpha3_scalar * np.sum(intensity**3) * self.grid.dt
-            )
+            return float(self._alpha3_scalar * np.sum(intensity**3) * self.grid.dt)
         return float(
             -2.0
-            * np.real(
-                np.sum(np.conj(A) * self._three_photon_rhs(A)) * self.grid.dt
-            )
+            * np.real(np.sum(np.conj(A) * self._three_photon_rhs(A)) * self.grid.dt)
         )
 
     def _gamma_omega_rhs(
@@ -3375,8 +3370,10 @@ class SplitStepEngine:
                 self.w3pa_energy += (
                     0.5 * dz * (f3_before + float(np.sum(absA**6) * self.grid.dt))
                 )
-                self.w3pa_spectral += 0.5 * dz * (
-                    spectral_before + self._three_photon_energy_moment(self.A)
+                self.w3pa_spectral += (
+                    0.5
+                    * dz
+                    * (spectral_before + self._three_photon_energy_moment(self.A))
                 )
 
             if noise_rng is not None:
@@ -3801,7 +3798,9 @@ class ConvergenceDiagnostics:
     @property
     def converged(self) -> bool:
         """True when conservation and every convergence metric are within tol."""
-        drift_ok = self.invariant.startswith("n/a") or self.drift_pct <= self.drift_tol_pct
+        drift_ok = (
+            self.invariant.startswith("n/a") or self.drift_pct <= self.drift_tol_pct
+        )
         return bool(
             drift_ok
             and self.rms_db <= self.rms_tol_db
@@ -3969,9 +3968,7 @@ class GNLSESolver:
         gamma_omega: NDArray | Callable[[NDArray], NDArray] | None = None,
         gamma_omega_naive: bool = False,
         three_photon_alpha_3: float | Callable[[NDArray], NDArray] | None = None,
-        alpha_w: (
-            float | NDArray | Callable[[NDArray], NDArray] | None
-        ) = None,
+        alpha_w: (float | NDArray | Callable[[NDArray], NDArray] | None) = None,
     ):
         self.pulse = pulse
         self.fiber = fiber
@@ -4242,9 +4239,7 @@ class GNLSESolver:
             lossless=lossless,
             invariant_undefined=invariant_undefined,
             energy_series=self.energy_vs_z,
-            photon_series=(
-                self.photon_number_vs_z if photon_invariant else None
-            ),
+            photon_series=(self.photon_number_vs_z if photon_invariant else None),
         )
         if self.step_size is None:
             notes.append(
@@ -4350,9 +4345,7 @@ class GNLSESolver:
         if self.include_self_steepening and self.allow_out_of_band_shock:
             # The caller opted into an out-of-band grid on purpose: widening it
             # here would silently undo that. Say what the drift check loses.
-            if float(self.pulse.grid.omega_max) >= float(
-                self.pulse.central_frequency
-            ):
+            if float(self.pulse.grid.omega_max) >= float(self.pulse.central_frequency):
                 warnings.warn(
                     "propagate_auto: allow_out_of_band_shock=True, so the "
                     f"out-of-band grid (Ω_max/ω₀ = "
@@ -4360,8 +4353,8 @@ class GNLSESolver:
                     "is kept as given and not widened. The Blow & Wood (A5) "
                     "photon number is undefined on it, so the drift gate falls "
                     "back to the unweighted energy, which self-steepening does "
-                    "not conserve: read `converged` as \"edges are clean\", not "
-                    "as \"conservation passed\".",
+                    'not conserve: read `converged` as "edges are clean", not '
+                    'as "conservation passed".',
                     UserWarning,
                     stacklevel=2,
                 )
@@ -4448,9 +4441,7 @@ class GNLSESolver:
                 except RuntimeError:
                     phot = np.asarray([], dtype=float)
                 if phot.size >= 2 and np.all(np.isfinite(phot)):
-                    photon_drift = float(
-                        abs(phot[-1] - phot[0]) / max(phot[0], 1e-300)
-                    )
+                    photon_drift = float(abs(phot[-1] - phot[0]) / max(phot[0], 1e-300))
             metric = photon_drift if photon_drift is not None else drift
             if photon_drift is not None:
                 invariant = "photon (A5)"
@@ -4626,9 +4617,7 @@ class GNLSESolver:
         elif per == "frequency":
             density = spec
         else:
-            raise ValueError(
-                f"per must be 'wavelength' or 'frequency', got {per!r}"
-            )
+            raise ValueError(f"per must be 'wavelength' or 'frequency', got {per!r}")
         spec_interp = np.interp(wl_grid, wavelength_nm, density, left=0.0, right=0.0)
         spec_db = 10 * np.log10(spec_interp + 1e-30)
         spec_db -= spec_db.max()
@@ -4812,9 +4801,7 @@ class TaperedGNLSESolver:
         gamma_omega: NDArray | Callable[[NDArray], NDArray] | None = None,
         gamma_omega_naive: bool = False,
         three_photon_alpha_3: float | Callable[[NDArray], NDArray] | None = None,
-        alpha_w: (
-            float | NDArray | Callable[[NDArray], NDArray] | None
-        ) = None,
+        alpha_w: (float | NDArray | Callable[[NDArray], NDArray] | None) = None,
     ):
         self.pulse = pulse
         self.fiber = fiber

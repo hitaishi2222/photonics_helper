@@ -179,7 +179,7 @@ class RamanResponse:
         if t is None:
             t = self.grid.t  # type: ignore
         t = np.asarray(t, dtype=float)
-        return self.fR * self._h_R(t)  # type: ignore
+        return self.fR * self._h_R(t)
 
     def combined_response(self, t: NDArray | None = None) -> NDArray:
         """Total Raman response R(t) = (1-fR)δ(t) + fR·h_R(t).
@@ -195,7 +195,7 @@ class RamanResponse:
         if t is None:
             t = self.grid.t  # type: ignore
         t = np.asarray(t, dtype=float)
-        return self.instantaneous_response(t) + self.delayed_response(t)  # type: ignore
+        return self.instantaneous_response(t) + self.delayed_response(t)
 
     def plot_components(
         self,
@@ -547,8 +547,9 @@ class RamanFrequencyResponse:
         """Single-panel dispersion plot (matplotlib)."""
         import matplotlib.pyplot as plt
 
+        assert self.grid is not None
         fig, ax = plt.subplots(figsize=figsize or (10, 5))
-        w_THz = self.grid.w / (2 * np.pi * 1e12)  # type: ignore[union-attr]
+        w_THz = self.grid.w / (2 * np.pi * 1e12)
         ax.plot(w_THz, data, linewidth=1.5, color="#00d4ff")
         ax.set_xlabel("Angular frequency (THz)", fontsize=11)
         ax.set_ylabel(ylabel, fontsize=11)
@@ -581,8 +582,9 @@ class RamanFrequencyResponse:
         """Single-panel dispersion plot (plotly)."""
         import plotly.graph_objects as go
 
+        assert self.grid is not None
         fig = go.Figure()
-        w_THz = self.grid.w / (2 * np.pi * 1e12)  # type: ignore[union-attr]
+        w_THz = self.grid.w / (2 * np.pi * 1e12)
         fig.add_trace(
             go.Scatter(
                 x=w_THz,
@@ -604,6 +606,7 @@ class RamanFrequencyResponse:
         """4-panel matplotlib plot: Re, Im, |H|, phase."""
         import matplotlib.pyplot as plt
 
+        assert self.grid is not None
         fig, axes = plt.subplots(2, 2, figsize=figsize or (12, 9))
         fig.suptitle(
             f"Raman Frequency Response: {self.response.spec.name}  "
@@ -612,7 +615,7 @@ class RamanFrequencyResponse:
             fontweight="bold",
         )
 
-        w_THz = self.grid.w / (2 * np.pi * 1e12)  # type: ignore[union-attr]
+        w_THz = self.grid.w / (2 * np.pi * 1e12)
         colors = ["#00d4ff", "#a78bfa", "#34d399", "#fbbf24"]
         titles = ["Re(H(Ω))", "Im(H(Ω))", "|H(Ω)|", "∠H(Ω)"]
         data = [self.H_real, self.H_imag, self.H_magnitude, self.H_phase]
@@ -646,6 +649,7 @@ class RamanFrequencyResponse:
         import plotly.graph_objects as go
         from plotly.subplots import make_subplots
 
+        assert self.grid is not None
         fig = make_subplots(
             rows=2,
             cols=2,
@@ -654,7 +658,7 @@ class RamanFrequencyResponse:
             shared_yaxes=False,
         )
 
-        w_THz = self.grid.w / (2 * np.pi * 1e12)  # type: ignore[union-attr]
+        w_THz = self.grid.w / (2 * np.pi * 1e12)
         colors = ["#00d4ff", "#a78bfa", "#34d399", "#fbbf24"]
         data = [self.H_real, self.H_imag, self.H_magnitude, self.H_phase]
         ylabels = ["Re(H(Ω))", "Im(H(Ω))", "|H(Ω)|", "∠H(Ω) (rad)"]
@@ -738,13 +742,15 @@ class RamanPulseInteraction:
         -------
         NDArray — nonlinear polarization values.
         """
+        assert self.grid is not None
+        assert self.n2 is not None
         I_t = self.pulse.envelope_intensity
-        R_t = self.response.combined_response(self.grid.t)  # type: ignore
+        R_t = self.response.combined_response(self.grid.t)
 
         # Full convolution, then extract central N points
         P_full = _fftw_convolve_full(I_t, R_t)
 
-        N = self.grid.N  # type: ignore
+        N = self.grid.N
         if len(P_full) >= N:
             start = (len(P_full) - N) // 2
             P_NL = P_full[start : start + N]
@@ -1061,7 +1067,7 @@ class RamanPulseInteraction:
         anim = animation.FuncAnimation(
             fig, update, frames=frames, interval=100, blit=False
         )
-        fig._animation = anim  # type: ignore[attr-defined]  # keep reference alive to prevent GC warning
+        setattr(fig, "_animation", anim)  # keep reference alive to prevent GC warning
 
         plt.tight_layout()
         return fig

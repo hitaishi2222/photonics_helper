@@ -7,7 +7,7 @@ multiple Raman-active phonon modes into a unified response function.
 from __future__ import annotations
 
 import warnings
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -17,6 +17,9 @@ from pydantic.dataclasses import dataclass
 from pydantic_core import ArgsKwargs
 
 from .base import Wavenumber, WavenumberArray
+
+if TYPE_CHECKING:
+    from .core.data import MaterialsDatabase
 
 # 2*pi*c with c in cm/s: converts a wavenumber in cm^-1 to an angular
 # frequency in rad/s (and a linewidth in cm^-1 to an angular FWHM), used to
@@ -73,7 +76,10 @@ class PhononMode:
     def _coerce_wavenumbers(cls, values):
         """Accept bare numbers in cm⁻¹ and wrap them in :class:`Wavenumber`."""
         keys = (
-            "shift_cm", "linewidth_cm", "lo_phonon_cm", "to_phonon_cm",
+            "shift_cm",
+            "linewidth_cm",
+            "lo_phonon_cm",
+            "to_phonon_cm",
             "fwhm_gauss_cm",
         )
 
@@ -146,7 +152,9 @@ class PhononResponse:
             raise ValueError(f"fR must be a fraction in [0, 1], got {self.fR!r}")
 
     @classmethod
-    def from_material(cls, name: str, db: "object | None" = None) -> "PhononResponse":
+    def from_material(
+        cls, name: str, db: "MaterialsDatabase | None" = None
+    ) -> "PhononResponse":
         """Build a response for a material, database-first.
 
         Resolution order:
@@ -173,7 +181,7 @@ class PhononResponse:
 
             db = RamanDatabase()
 
-        modes = db.get_phonon_modes(name)  # type: ignore[attr-defined]
+        modes = db.get_phonon_modes(name)
         if not modes:
             modes = list(PHONON_MATERIALS.get(name, []))
         if not modes:
@@ -241,9 +249,7 @@ class PhononResponse:
             tau = 2.0 / gamma
             weight = float(mode.relative_strength)
             gauss_cm = (
-                0.0
-                if mode.fwhm_gauss_cm is None
-                else float(mode.fwhm_gauss_cm.as_1_cm)
+                0.0 if mode.fwhm_gauss_cm is None else float(mode.fwhm_gauss_cm.as_1_cm)
             )
             mode_integral = self._mode_integral(omega, tau, gauss_cm)
             damped = weight * np.sin(omega * t_pos) * np.exp(-t_pos / tau)
@@ -301,11 +307,17 @@ class PhononResponse:
         sigma = TWO_PI_C_CM * gauss_cm / (2.0 * np.sqrt(2.0 * np.log(2.0)))
         a = 1.0 / tau
         # ∫₀∞ exp[-a t - σ²t²/2] sin(ωt) dt = Im J(ω,a).
-        j = np.sqrt(np.pi / 2.0) / sigma * wofz((omega + 1j * a) / (np.sqrt(2.0) * sigma))
+        j = (
+            np.sqrt(np.pi / 2.0)
+            / sigma
+            * wofz((omega + 1j * a) / (np.sqrt(2.0) * sigma))
+        )
         return float(np.imag(j))
 
     @staticmethod
-    def _voigt(shift_cm: float, gamma_cm: float, gauss_cm: float, w_cm: NDArray) -> NDArray:
+    def _voigt(
+        shift_cm: float, gamma_cm: float, gauss_cm: float, w_cm: NDArray
+    ) -> NDArray:
         """Unit-area Voigt line, evaluated with the Faddeeva function."""
         from scipy.special import wofz
 
@@ -449,7 +461,7 @@ class PhononResponse:
 
         labels = [f"{m.shift_cm.as_1_cm:.0f} cm⁻¹" for m in self.modes]
         strengths = [m.relative_strength for m in self.modes]
-        colors = plt.cm.viridis(np.linspace(0, 0.8, len(self.modes)))  # type: ignore[attr-defined]
+        colors = plt.cm.viridis(np.linspace(0, 0.8, len(self.modes)))  # ty: ignore[unresolved-attribute]
 
         ax.barh(range(len(self.modes)), strengths, color=colors)
         ax.set_yticks(range(len(self.modes)))
@@ -471,9 +483,9 @@ class PhononResponse:
                 y=labels,
                 x=[m.relative_strength for m in self.modes],
                 orientation="h",
-                marker_color=plt.cm.viridis(
+                marker_color=plt.cm.viridis(  # ty: ignore[unresolved-attribute]
                     np.linspace(0, 0.8, len(self.modes))
-                ).tolist(),  # type: ignore[attr-defined]
+                ).tolist(),
             )
         )
         fig.update_layout(
@@ -1039,19 +1051,54 @@ PHONON_MATERIALS: dict[str, list[PhononMode]] = {
     # width (the source also lists a Gaussian FWHM, L/G = 3.0).
     # Source: Wu, Ding & Peng, Appl. Sci. 13, 12923 (2023), Table 1.
     "GeSbSe": [
-        PhononMode(Wavenumber(49.63, "1/cm"), Wavenumber(3.36, "1/cm"), None, 4.14,
-                   note="Appl. Sci. 13, 12923 (2023) Table 1"),
-        PhononMode(Wavenumber(59.55, "1/cm"), Wavenumber(5.54, "1/cm"), None, 7.20,
-                   note="Appl. Sci. 13, 12923 (2023) Table 1"),
-        PhononMode(Wavenumber(75.90, "1/cm"), Wavenumber(9.10, "1/cm"), None, 10.86,
-                   note="Appl. Sci. 13, 12923 (2023) Table 1"),
-        PhononMode(Wavenumber(103.96, "1/cm"), Wavenumber(14.49, "1/cm"), None, 17.61,
-                   note="Appl. Sci. 13, 12923 (2023) Table 1"),
-        PhononMode(Wavenumber(198.10, "1/cm"), Wavenumber(9.33, "1/cm"), None, 26.79,
-                   note="SbSe3/2 pyramids - dominant band"),
-        PhononMode(Wavenumber(212.44, "1/cm"), Wavenumber(28.26, "1/cm"), None, 22.58,
-                   note="Appl. Sci. 13, 12923 (2023) Table 1"),
-        PhononMode(Wavenumber(257.42, "1/cm"), Wavenumber(5.58, "1/cm"), None, 4.87,
-                   note="Se-Se / Sb-Sb homopolar"),
+        PhononMode(
+            Wavenumber(49.63, "1/cm"),
+            Wavenumber(3.36, "1/cm"),
+            None,
+            4.14,
+            note="Appl. Sci. 13, 12923 (2023) Table 1",
+        ),
+        PhononMode(
+            Wavenumber(59.55, "1/cm"),
+            Wavenumber(5.54, "1/cm"),
+            None,
+            7.20,
+            note="Appl. Sci. 13, 12923 (2023) Table 1",
+        ),
+        PhononMode(
+            Wavenumber(75.90, "1/cm"),
+            Wavenumber(9.10, "1/cm"),
+            None,
+            10.86,
+            note="Appl. Sci. 13, 12923 (2023) Table 1",
+        ),
+        PhononMode(
+            Wavenumber(103.96, "1/cm"),
+            Wavenumber(14.49, "1/cm"),
+            None,
+            17.61,
+            note="Appl. Sci. 13, 12923 (2023) Table 1",
+        ),
+        PhononMode(
+            Wavenumber(198.10, "1/cm"),
+            Wavenumber(9.33, "1/cm"),
+            None,
+            26.79,
+            note="SbSe3/2 pyramids - dominant band",
+        ),
+        PhononMode(
+            Wavenumber(212.44, "1/cm"),
+            Wavenumber(28.26, "1/cm"),
+            None,
+            22.58,
+            note="Appl. Sci. 13, 12923 (2023) Table 1",
+        ),
+        PhononMode(
+            Wavenumber(257.42, "1/cm"),
+            Wavenumber(5.58, "1/cm"),
+            None,
+            4.87,
+            note="Se-Se / Sb-Sb homopolar",
+        ),
     ],
 }

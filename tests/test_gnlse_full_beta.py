@@ -65,9 +65,7 @@ class TestScalarFullBeta:
         fiber = _fiber()
         betas = np.array([-21.8, 0.05])
         curve = _curve(grid, betas)
-        ref = SplitStepEngine(
-            _wave(grid), fiber, betas, step_size=Length(0.05, "m")
-        )
+        ref = SplitStepEngine(_wave(grid), fiber, betas, step_size=Length(0.05, "m"))
         got = SplitStepEngine(
             _wave(grid),
             fiber,
@@ -139,9 +137,7 @@ class TestScalarFullBeta:
         with pytest.raises(ValueError, match="betas or full_beta"):
             SplitStepEngine(_wave(grid), fiber, None)
         with pytest.raises(ValueError, match="match the grid"):
-            SplitStepEngine(
-                _wave(grid), fiber, None, full_beta=curve[:-1]
-            )
+            SplitStepEngine(_wave(grid), fiber, None, full_beta=curve[:-1])
 
     def test_etdrk4_supports_full_beta(self):
         grid = _grid()

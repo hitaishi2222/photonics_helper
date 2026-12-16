@@ -237,13 +237,17 @@ def test_grid_refusal_names_an_n_that_works():
 
     with pytest.raises(ValueError, match=r"Ω_max"):
         SplitStepEngine(
-            pulse=pulse, fiber=_fiber(1e-4), betas=np.array([0.0]),
+            pulse=pulse,
+            fiber=_fiber(1e-4),
+            betas=np.array([0.0]),
             include_third_harmonic=True,
         )
 
     try:
         SplitStepEngine(
-            pulse=pulse, fiber=_fiber(1e-4), betas=np.array([0.0]),
+            pulse=pulse,
+            fiber=_fiber(1e-4),
+            betas=np.array([0.0]),
             include_third_harmonic=True,
         )
     except ValueError as exc:
@@ -253,7 +257,9 @@ def test_grid_refusal_names_an_n_that_works():
     wide = TemporalGrid(N=suggested, Tmax=Time(20e-12, "s"))
     pulse_wide = Wave(grid=wide, envelope=env, central_wavelength=Wavelength(WL0, "m"))
     engine = SplitStepEngine(
-        pulse=pulse_wide, fiber=_fiber(1e-4), betas=np.array([0.0]),
+        pulse=pulse_wide,
+        fiber=_fiber(1e-4),
+        betas=np.array([0.0]),
         include_third_harmonic=True,
     )
     engine.propagate(20, nsaves=2)
@@ -278,8 +284,11 @@ def test_the_grid_condition_is_disjoint_from_the_shock_grid():
 
     with pytest.raises(ValueError, match=r"Ω_max < ω₀"):
         SplitStepEngine(
-            pulse=_cw_pulse(), fiber=_fiber(1e-4), betas=np.array([0.0]),
-            include_third_harmonic=True, include_self_steepening=True,
+            pulse=_cw_pulse(),
+            fiber=_fiber(1e-4),
+            betas=np.array([0.0]),
+            include_third_harmonic=True,
+            include_self_steepening=True,
         )
 
 
@@ -291,8 +300,11 @@ def test_the_grid_condition_is_disjoint_from_the_shock_grid():
 def test_refuses_conserving_shock():
     with pytest.raises(ValueError, match=r"conserving_shock=False"):
         SplitStepEngine(
-            pulse=_cw_pulse(), fiber=_fiber(1e-4), betas=np.array([0.0]),
-            include_third_harmonic=True, conserving_shock=True,
+            pulse=_cw_pulse(),
+            fiber=_fiber(1e-4),
+            betas=np.array([0.0]),
+            include_third_harmonic=True,
+            conserving_shock=True,
         )
 
 
@@ -300,8 +312,11 @@ def test_refuses_active_gamma_omega():
     gamma_w = np.full(N_CW, 0.68)
     with pytest.raises(ValueError, match=r"drop include_third_harmonic"):
         SplitStepEngine(
-            pulse=_cw_pulse(), fiber=_fiber(1e-4), betas=np.array([0.0]),
-            include_third_harmonic=True, gamma_omega=gamma_w,
+            pulse=_cw_pulse(),
+            fiber=_fiber(1e-4),
+            betas=np.array([0.0]),
+            include_third_harmonic=True,
+            gamma_omega=gamma_w,
         )
 
 
@@ -330,9 +345,11 @@ def test_every_scheme_carries_the_term(scheme):
     amplitude = _spectrum(engine)[_harmonic_bin(engine)]
     expected = abs(1j * engine._get_gamma(0.0) * THG_KERR_RATIO * 1e-4)
     assert amplitude == pytest.approx(expected, rel=0.05)
-    assert amplitude > 1e3 * _spectrum(engine)[
-        int(np.argmin(np.abs(engine.grid.w + 2.0 * engine.omega0)))
-    ]
+    assert (
+        amplitude
+        > 1e3
+        * _spectrum(engine)[int(np.argmin(np.abs(engine.grid.w + 2.0 * engine.omega0)))]
+    )
 
 
 def test_conservation_gate_judges_energy():
@@ -409,7 +426,9 @@ def test_pulsed_pump_energy_growth_is_the_model_not_the_integrator():
     it — and until then the convergence gate's energy branch reports this
     drift on pulsed harmonic runs, which no step count can remove.
     """
-    pump = Envelope(shape="sech", peak_amplitude=np.sqrt(500.0), pulse_width=Time(50e-15, "s"))
+    pump = Envelope(
+        shape="sech", peak_amplitude=np.sqrt(500.0), pulse_width=Time(50e-15, "s")
+    )
     grid = TemporalGrid(N=32768, Tmax=Time(5000 * np.pi / OM0, "s"))
     pulse = Wave(grid=grid, envelope=pump, central_wavelength=Wavelength(WL0, "m"))
 
@@ -445,7 +464,9 @@ def test_raman_bracket_scales_the_harmonic_by_one_minus_fR():
     (measured 0.820000 for f_R = 0.18).
     """
     response = _raman(_cw_grid())
-    assert np.sum(np.asarray(response.h_R(_cw_grid().t))) * _cw_grid().dt == pytest.approx(1.0)
+    assert np.sum(
+        np.asarray(response.h_R(_cw_grid().t))
+    ) * _cw_grid().dt == pytest.approx(1.0)
     without = _propagate(_engine(length_m=1e-6, raman_response=None, dz=1e-6), 1)
     with_raman = _propagate(_engine(length_m=1e-6, raman_response=response, dz=1e-6), 1)
     ratio = abs(_harmonic_moment(with_raman)) / abs(_harmonic_moment(without))
@@ -507,7 +528,9 @@ def test_explicit_false_equals_the_default():
     """Passing the flag as ``False`` is the same run as omitting it."""
     default_engine = _propagate(_engine(thg=False), 10)
     explicit = SplitStepEngine(
-        pulse=_cw_pulse(), fiber=_fiber(1e-4), betas=np.array([0.0]),
+        pulse=_cw_pulse(),
+        fiber=_fiber(1e-4),
+        betas=np.array([0.0]),
         include_third_harmonic=False,
     )
     explicit.propagate(10, nsaves=2)

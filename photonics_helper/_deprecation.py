@@ -38,7 +38,7 @@ from __future__ import annotations
 import functools
 import warnings
 from collections.abc import Callable
-from typing import TypeVar
+from typing import TypeVar, cast
 
 __all__ = ["deprecated", "warn_deprecated"]
 
@@ -145,8 +145,8 @@ def deprecated(
                 emit(stacklevel=3)
                 original_init(self, *args, **kwargs)
 
-            # setattr avoids mypy's unsound-instance-__init__ check while
-            # preserving the class object (so isinstance/issubclass still work).
+            # setattr avoids type-checker complaints about replacing __init__
+            # while preserving the class object (isinstance/issubclass still work).
             setattr(obj, "__init__", __init__)
             return obj
 
@@ -155,6 +155,6 @@ def deprecated(
             emit(stacklevel=3)
             return obj(*args, **kwargs)
 
-        return wrapper  # type: ignore[return-value]
+        return cast(T, wrapper)
 
     return decorator

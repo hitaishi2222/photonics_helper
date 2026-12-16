@@ -243,4 +243,3 @@ and `::test_shock_regime_warns_only_outside_derivation_window`.
 > the new top entry **#0** is the dispersion time-direction convention issue
 > found by this reproduction). Solution status and the resolved-issues
 > register live in `ISSUES.md`.
-

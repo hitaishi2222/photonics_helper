@@ -154,7 +154,9 @@ def test_spectrogram_axis_matches_field_spectrum():
     from photonics_helper.gnlse import gnlse_spectrogram
 
     grid = TemporalGrid(N=8192, Tmax=Time(20e-12, "s"))
-    env = Envelope.from_fwhm("sech", peak_amplitude=np.sqrt(100.0), fwhm=Time(1e-12, "s"))
+    env = Envelope.from_fwhm(
+        "sech", peak_amplitude=np.sqrt(100.0), fwhm=Time(1e-12, "s")
+    )
     pulse = Wave(grid=grid, envelope=env, central_wavelength=Wavelength(1550.0, "nm"))
     fiber = Fiber.from_gamma(gamma=1e-6, length=Length(1e-5, "m"))
     solver = GNLSESolver(pulse, fiber, betas=np.array([-20.0]), include_raman=False)
@@ -165,7 +167,9 @@ def test_spectrogram_axis_matches_field_spectrum():
         solver._evolution[-1]._pulse_train_field = field
         spectrum = np.abs(grid.fft(field)) ** 2
         wl_field = (
-            2 * np.pi * 299792458.0
+            2
+            * np.pi
+            * 299792458.0
             / (pulse.central_frequency + grid.w[int(np.argmax(spectrum))])
             * 1e9
         )
@@ -313,6 +317,7 @@ def test_output_profile_carries_the_per_wavelength_jacobian(solver):
 
 
 # ─── evolution resamplers vs an endpoints-only grid (GAPS U8) ───────────────
+
 
 def test_evolution_resampler_warns_on_two_slices(solver):
     """`nsaves=2` (the default) is an interpolation, and the panel says so."""

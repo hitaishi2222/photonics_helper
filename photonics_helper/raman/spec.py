@@ -85,14 +85,16 @@ class RamanSpec:
         if hasattr(values, "kwargs"):
             values = values.kwargs
         if isinstance(values, dict):
-            for key, target_type, unit in [
-                ("bandgap_eV", Energy, "eV"),
-                ("tau1", Time, "s"),
-                ("tau2", Time, "s"),
-            ]:
+            for key, target_type in (
+                ("bandgap_eV", Energy),
+                ("tau1", Time),
+                ("tau2", Time),
+            ):
                 v = values.get(key)
                 if v is not None and not isinstance(v, target_type):
-                    values[key] = target_type(v, unit)
+                    values[key] = (
+                        Energy(v, "eV") if key == "bandgap_eV" else Time(v, "s")
+                    )
         return dict(values)
 
     @model_validator(mode="after")
@@ -308,9 +310,9 @@ class RamanSpec:
         # Query tabulated data first
         db = RamanDatabase()
         if source is not None:
-            wl, n_tab, k_tab = db.get_nk_by_source(self.name, source)  # type: ignore[arg-type]
+            wl, n_tab, k_tab = db.get_nk_by_source(self.name, source)
         else:
-            sources = db.list_nk_sources(self.name)  # type: ignore[arg-type]
+            sources = db.list_nk_sources(self.name)
             if len(sources) > 1:
                 raise ValueError(
                     f"Multiple tabulated n/k datasets available for "
@@ -337,7 +339,7 @@ class RamanSpec:
             return complex(n_val, k_val)
 
         # Fallback to Sellmeier
-        sellmeier_data = db.get_sellmeier(self.name)  # type: ignore[arg-type]
+        sellmeier_data = db.get_sellmeier(self.name)
         if sellmeier_data:
             return self.nk_from_sellmeier(wavelength_um, sellmeier_data)
 
@@ -367,7 +369,7 @@ class RamanSpec:
 
         if sellmeier_data is None:
             db = RamanDatabase()
-            sellmeier_data = db.get_sellmeier(self.name)  # type: ignore[arg-type]
+            sellmeier_data = db.get_sellmeier(self.name)
 
         if sellmeier_data is None:
             raise ValueError(f"No Sellmeier data available for {self.name}")

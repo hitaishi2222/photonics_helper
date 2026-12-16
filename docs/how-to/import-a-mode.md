@@ -23,9 +23,9 @@ from photonics_helper.mode_analysis import build_multimode_deck
 
 deck = build_multimode_deck(
     "examples/data/multimode_rib",
-    lambda0=2.0,            # pump wavelength, um
-    dispersion_order=3,     # Taylor order per mode
-    n2=1e-18,               # m^2/W for the core material
+    lambda0=2.0,  # pump wavelength, um
+    dispersion_order=3,  # Taylor order per mode
+    n2=1e-18,  # m^2/W for the core material
 )
 
 print("keys:", sorted(deck))

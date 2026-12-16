@@ -47,15 +47,20 @@ OM0 = 2 * np.pi * C / WL0
 def _wave(n=512, tmax_ps=8.0, power=50.0, width_fs=50.0):
     grid = TemporalGrid(N=n, Tmax=Time(tmax_ps * 1e-12, "s"))
     env = Envelope(
-        shape="gaussian", peak_amplitude=np.sqrt(power), pulse_width=Time(width_fs, "fs")
+        shape="gaussian",
+        peak_amplitude=np.sqrt(power),
+        pulse_width=Time(width_fs, "fs"),
     )
     return Wave(grid=grid, envelope=env, central_wavelength=Wavelength(WL0, "m"))
 
 
 def _fiber(length_m=5e-4):
     return Fiber(
-        n2=2.3e-17, alpha=0.0, A_eff=Area(0.98e-12, "m^2"),
-        length=Length(length_m, "m"), gamma=71.56,
+        n2=2.3e-17,
+        alpha=0.0,
+        A_eff=Area(0.98e-12, "m^2"),
+        length=Length(length_m, "m"),
+        gamma=71.56,
     )
 
 
@@ -73,8 +78,11 @@ def _mode(scale=1.0, n_pts=8, lo_um=1.9, hi_um=2.1):
 class TestSpectrumNumeraire:
     def _run(self):
         solver = GNLSESolver(
-            pulse=_wave(), fiber=_fiber(), betas=np.array([2.0e-25]),
-            include_raman=False, include_self_steepening=False,
+            pulse=_wave(),
+            fiber=_fiber(),
+            betas=np.array([2.0e-25]),
+            include_raman=False,
+            include_self_steepening=False,
         )
         solver.propagate(num_steps=20)
         return solver
@@ -123,9 +131,7 @@ class TestSpectrumNumeraire:
 
     def test_the_waterfall_default_carries_the_same_jacobian(self):
         solver = self._run()
-        _, _, with_jac = spectral_evolution_on_wavelength_grid(
-            solver, 1000, 4000, 300
-        )
+        _, _, with_jac = spectral_evolution_on_wavelength_grid(solver, 1000, 4000, 300)
         _, _, without = spectral_evolution_on_wavelength_grid(
             solver, 1000, 4000, 300, per="frequency"
         )
@@ -251,8 +257,11 @@ class TestZTableOutOfRange:
     def test_engine_honours_the_raise_policy(self):
         t = self._table(out_of_range="raise")
         TaperedGNLSESolver(
-            pulse=_wave(), fiber=_fiber(), dispersion_profile=t,
-            include_raman=False, include_self_steepening=False,
+            pulse=_wave(),
+            fiber=_fiber(),
+            dispersion_profile=t,
+            include_raman=False,
+            include_self_steepening=False,
         )
         # The N=512 / 8 ps grid spans ±2.0e14 rad/s, well inside this table,
         # so make it narrow on purpose.
@@ -269,8 +278,11 @@ class TestZTableOutOfRange:
             out_of_range="raise",
         )
         solving = TaperedGNLSESolver(
-            pulse=_wave(), fiber=_fiber(), dispersion_profile=narrow,
-            include_raman=False, include_self_steepening=False,
+            pulse=_wave(),
+            fiber=_fiber(),
+            dispersion_profile=narrow,
+            include_raman=False,
+            include_self_steepening=False,
         )
         with pytest.raises(ValueError, match='out_of_range="raise"'):
             solving.propagate(num_steps=2)
@@ -292,16 +304,22 @@ class TestZTableOutOfRange:
     def test_strict_raises_on_any_clip_not_five_percent(self):
         """1 % out of table is enough: the old 5 % grace hid the band edge."""
         solver = TaperedGNLSESolver(
-            pulse=_wave(), fiber=_fiber(), dispersion_profile=self._narrow(),
-            include_raman=False, include_self_steepening=False,
+            pulse=_wave(),
+            fiber=_fiber(),
+            dispersion_profile=self._narrow(),
+            include_raman=False,
+            include_self_steepening=False,
         )
         with pytest.raises(ValueError, match="clipped"):
             solver.propagate(num_steps=2, strict=True)
 
     def test_non_strict_keeps_warn_and_continue(self):
         solver = TaperedGNLSESolver(
-            pulse=_wave(), fiber=_fiber(), dispersion_profile=self._narrow(),
-            include_raman=False, include_self_steepening=False,
+            pulse=_wave(),
+            fiber=_fiber(),
+            dispersion_profile=self._narrow(),
+            include_raman=False,
+            include_self_steepening=False,
         )
         with pytest.warns(UserWarning, match="clipped"):
             solver.propagate(num_steps=2, strict=False)
@@ -401,29 +419,31 @@ class TestZDependentFromSections:
         assert np.allclose(table.beta[:, 0], table.beta[:, -1])
         # β = n_eff·ω/c, checked against the mode at the central point.
         i = int(np.argmin(np.abs(table.omegas)))
-        n_here = float(np.interp(
-            2 * np.pi * C / table.omegas[i],
-            np.asarray(mode.wavelengths.as_m, float),
-            np.asarray(mode.neff, float),
-        ))
+        n_here = float(
+            np.interp(
+                2 * np.pi * C / table.omegas[i],
+                np.asarray(mode.wavelengths.as_m, float),
+                np.asarray(mode.neff, float),
+            )
+        )
         assert table.beta[i, 1] == pytest.approx(n_here * table.omegas[i] / C, rel=1e-9)
 
     def test_two_sections_differ_as_their_indices_do(self):
         thin, thick = _mode(scale=1.0), _mode(scale=1.0004)
-        table = ZDependentDispersion.from_sections(
-            np.array([0.0, 1e-3]), [thin, thick]
-        )
+        table = ZDependentDispersion.from_sections(np.array([0.0, 1e-3]), [thin, thick])
         assert table.beta[:, 1].mean() > table.beta[:, 0].mean()
 
     def test_centered_removes_the_group_delay_but_reports_it(self):
         mode = _mode()
         raw = ZDependentDispersion.from_sections(np.array([0.0, 1e-3]), [mode, mode])
         cen = ZDependentDispersion.from_sections(
-            np.array([0.0, 1e-3]), [mode, mode], centered=True,
+            np.array([0.0, 1e-3]),
+            [mode, mode],
+            centered=True,
             central_wavelength=Wavelength(2.0, "um"),
         )
         i0 = int(np.argmin(np.abs(raw.omegas - OM0)))
-        assert abs(float(raw.beta[i0, 0])) > 1.0      # β₀ is ~4e5 rad/m here
+        assert abs(float(raw.beta[i0, 0])) > 1.0  # β₀ is ~4e5 rad/m here
         # Exact zero is not achievable: the table is linearly interpolated, so
         # centring leaves the interpolant's own error, ~1e-5 relative.
         assert abs(float(cen.beta[i0, 0])) / abs(float(raw.beta[i0, 0])) < 1e-4
@@ -439,12 +459,12 @@ class TestZDependentFromSections:
 class TestTaperedConvergence:
     def test_reports_the_table_and_restores_the_coarse_run(self):
         mode = _mode()
-        table = ZDependentDispersion.from_sections(
-            np.array([0.0, 1e-3]), [mode, mode]
-        )
+        table = ZDependentDispersion.from_sections(np.array([0.0, 1e-3]), [mode, mode])
         solver = TaperedGNLSESolver(
-            pulse=_wave(n=256, tmax_ps=8.0), fiber=_fiber(),
-            dispersion_profile=table, include_raman=False,
+            pulse=_wave(n=256, tmax_ps=8.0),
+            fiber=_fiber(),
+            dispersion_profile=table,
+            include_raman=False,
             include_self_steepening=False,
         )
         solver.propagate(num_steps=20)
@@ -459,15 +479,15 @@ class TestTaperedConvergence:
 
         # The coarse run is still what the object holds.
         assert len(solver.evolution) == n_before
-        assert np.array_equal(
-            np.asarray(solver.evolution[-1].envelope_field), a_before
-        )
+        assert np.array_equal(np.asarray(solver.evolution[-1].envelope_field), a_before)
 
     def test_probe_factor_below_two_is_refused(self):
         mode = _mode()
         table = ZDependentDispersion.from_sections(np.array([0.0, 1e-3]), [mode, mode])
         solver = TaperedGNLSESolver(
-            pulse=_wave(n=128), fiber=_fiber(), dispersion_profile=table,
+            pulse=_wave(n=128),
+            fiber=_fiber(),
+            dispersion_profile=table,
             include_raman=False,
         )
         solver.propagate(num_steps=5)
@@ -480,7 +500,9 @@ class TestRamanValidatedEarly:
     def test_scalar_solver_raises_at_construction(self):
         with pytest.raises(ValueError, match="raman_response is None"):
             GNLSESolver(
-                pulse=_wave(), fiber=_fiber(), betas=np.array([2.0e-25]),
+                pulse=_wave(),
+                fiber=_fiber(),
+                betas=np.array([2.0e-25]),
                 include_raman=True,
             )
 
@@ -489,13 +511,17 @@ class TestRamanValidatedEarly:
         table = ZDependentDispersion.from_sections(np.array([0.0, 1e-3]), [mode, mode])
         with pytest.raises(ValueError, match="raman_response is None"):
             TaperedGNLSESolver(
-                pulse=_wave(), fiber=_fiber(), dispersion_profile=table,
+                pulse=_wave(),
+                fiber=_fiber(),
+                dispersion_profile=table,
                 include_raman=True,
             )
 
     def test_disabled_raman_still_builds(self):
         GNLSESolver(
-            pulse=_wave(), fiber=_fiber(), betas=np.array([2.0e-25]),
+            pulse=_wave(),
+            fiber=_fiber(),
+            betas=np.array([2.0e-25]),
             include_raman=False,
         )
 

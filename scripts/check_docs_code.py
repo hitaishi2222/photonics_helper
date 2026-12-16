@@ -97,7 +97,9 @@ def run_page(path: Path) -> list[str]:
 
     if proc.returncode != 0:
         tail = "\n".join(proc.stderr.strip().splitlines()[-6:])
-        return [f"{path.relative_to(ROOT)}: raised\n    {tail.replace(chr(10), chr(10) + '    ')}"]
+        return [
+            f"{path.relative_to(ROOT)}: raised\n    {tail.replace(chr(10), chr(10) + '    ')}"
+        ]
 
     # Each sentinel is printed after its block, so the text preceding a sentinel
     # is that block's output.

@@ -121,7 +121,7 @@ fig03.write_html(evo, result)
 ```
 
 The interactive dashboard is the reusable
-`photonics_helper.gnlse.plot_scg_dashboard` (array-level) / 
+`photonics_helper.gnlse.plot_scg_dashboard` (array-level) /
 `plot_spectral_temporal_summary(solver, plotly=True)` (solver-level).  For any
 propagated solver:
 

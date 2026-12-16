@@ -55,7 +55,7 @@ jobs:
           path: dist/
 
   quality:
-    name: Quality gate (ruff, mypy, pytest)
+    name: Quality gate (ruff, ty, pytest)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -70,11 +70,14 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev,plotting,webapp,examples]"
 
+      - name: Format check (ruff)
+        run: ruff format --check .
+
       - name: Lint (ruff)
         run: ruff check .
 
-      - name: Type-check (mypy)
-        run: mypy photonics_helper
+      - name: Type-check (ty)
+        run: ty check photonics_helper
 
       - name: Test (pytest)
         run: pytest -q

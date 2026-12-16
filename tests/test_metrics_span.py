@@ -64,7 +64,7 @@ def test_numeraire_moves_the_crossings_by_the_predicted_offset():
     wl = np.linspace(500.0, 9000.0, 8501)
     nu = C_MS / (wl * 1e-9)
     nu0 = C_MS / 2000e-9
-    per_frequency_density = np.exp(-((nu - nu0) / (0.25 * nu0)) ** 2)
+    per_frequency_density = np.exp(-(((nu - nu0) / (0.25 * nu0)) ** 2))
 
     # The helper is the Jacobian, exactly.
     jacobian = to_wavelength_density(wl, per_frequency_density)

@@ -138,7 +138,7 @@ RAMAN_MATERIALS: dict[str, dict] = {
         "name": "As2S3",
         "crystal": "Amorphous",
         "bandgap_eV": 2.0,
-        "n2": 4.0e-18,
+        "n2": 2.92e-18,
         "raman_shift_cm": 345,
         "raman_linewidth_cm": 56,
         "fR": 0.10,
@@ -149,11 +149,13 @@ RAMAN_MATERIALS: dict[str, dict] = {
         "to_phonon_cm": None,
         "references": (
             "Response (tau1, tau2, fR): measured for this glass -- Xiong et al., Appl. "
-            "Opt. 48, 5467 (2009) doi:10.1364/AO.48.005467, Raman gain spectrum of an "
+            "Opt. 48, pp. 5467–5474 (2009) doi:10.1364/AO.48.005467, Raman gain spectrum of an "
             "As2S3 single-mode fibre measured across the C-band, response function "
-            "Eq. (1) fitted as a single Lorentzian with tau1 = 15.5 fs, tau2 = 230.5 "
-            "fs and fR = 0.10 (simulation fitted to the measured spectra, +/-10%; their "
-            "Fig. 5 is calculated-vs-measured gain). Those times are now used as "
+            "Eq. (1) p. 5470 fitted as a single Lorentzian with tau1 = 15.5 fs, tau2 = 230.5 "
+            "fs and fR = 0.10 (p. 5472; simulation fitted to the measured spectra; their Fig. 5 "
+            "is calculated-vs-measured gain). Xiong gives no uncertainty on fR; the "
+            "paper's 10% figures are pump-peak-power measurement spread and a +/-10% "
+            "GVD simulation variation, not an fR error bar. Those times are now used as "
             "stored, not re-derived from shift/linewidth. Xiong's displayed gain peak "
             "is at ~350 cm-1; the row keeps 345 cm-1 / 56 cm-1 and gain_coeff "
             "4.3e-12 m/W from Slusher et al., JOSA B 21, 1146 (2004), the catalogue's "
@@ -165,7 +167,12 @@ RAMAN_MATERIALS: dict[str, dict] = {
             "published peak strengths (only Fig. 2), so multi-mode phonon_modes are "
             "deliberately not seeded. Caution for downstream users: Granzow, Opt. "
             "Express 21, 10969 (2013) and Karim, Opt. Express 22, 31029 (2014) propagate "
-            "the same 15.5/230.5 fs pair with fR = 0.031, which is NOT Xiong's value."
+            "the same 15.5/230.5 fs pair with fR = 0.031, which is NOT Xiong's value. "
+            "Kerr n2 = 2.92e-18 m2/W at 1550 nm (z-scan, 2.92e-14 cm2/W): Wang et al., "
+            "Opt. Mater. Express 4, 1011 (2014) doi:10.1364/OME.4.001011, Table 1 "
+            "p. 1017; Table 2 p. 1018 lists 2.85 at 1550 nm and 2.79 at 1686 nm. The "
+            "2.4 um use is the project's confirmed modelling choice (S207), not a "
+            "2.4 um measurement."
         ),
     },
     "Si3N4": {

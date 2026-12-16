@@ -44,11 +44,11 @@ mode-export = ["femwell>=0.1.12", "tidy3d>=2.12"]
 # API documentation (zensical + mkdocstrings; zensical reads mkdocs.yml)
 # built by .github/workflows/docs.yml.
 docs = ["zensical>=0.0.60", "mkdocstrings[python]>=0.26"]
-# CI tooling (ruff + mypy gates and the test suite) — used by .github/workflows/ci.yml.
+# CI tooling (ruff + ty gates and the test suite) — used by .github/workflows/ci.yml.
 # Kept identical to [dependency-groups].dev so pip- and uv-based workflows agree.
 dev = [
     "pytest>=9.0.2",
-    "mypy>=1.15.0",
+    "ty>=0.0.93",
     "ruff>=0.11.0",
     "pre-commit>=3.8.0",
     "coverage>=7.0",
@@ -110,15 +110,6 @@ project-includes = [
 ]
 permissive-ignores = true
 
-[tool.mypy]
-python_version = "3.12"
-warn_return_any = true
-warn_unused_configs = true
-disallow_untyped_defs = false
-disallow_incomplete_defs = false
-ignore_missing_imports = true
-strict_optional = true
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-v --tb=short"
@@ -150,7 +141,7 @@ exclude_lines = [
 [dependency-groups]
 dev = [
     "pytest>=9.0.2",
-    "mypy>=1.15.0",
+    "ty>=0.0.93",
     "ruff>=0.11.0",
     "pre-commit>=3.8.0",
     "coverage>=7.0",

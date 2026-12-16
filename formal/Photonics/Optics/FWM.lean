@@ -656,4 +656,3 @@ theorem fwmEfficiency_lt_one (delta_beta L : ℝ) (h : delta_beta ≠ 0) (hL : L
 
 end Optics
 end Photonics
-

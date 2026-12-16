@@ -39,11 +39,14 @@ jobs:
             python -m pip install -e ".[dev,plotting,webapp,examples]"
           fi
 
+      - name: Format check (ruff)
+        run: ruff format --check .
+
       - name: Lint (ruff)
         run: ruff check .
 
-      - name: Type-check (mypy)
-        run: mypy photonics_helper
+      - name: Type-check (ty)
+        run: ty check photonics_helper
 
       - name: Test (pytest)
         run: pytest -q

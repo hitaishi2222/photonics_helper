@@ -216,17 +216,20 @@ class MaterialsDatabase:
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
             )
         }
-        for table in ("raman_specs", "nk_data", "sellmeier", "phonon_modes",
-                      "provenance"):
+        for table in (
+            "raman_specs",
+            "nk_data",
+            "sellmeier",
+            "phonon_modes",
+            "provenance",
+        ):
             if table not in tables:
                 missing.append(f"table {table}")
 
         def columns(table: str) -> set[str]:
             return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
 
-        if "phonon_modes" in tables and "fwhm_gauss_cm" not in columns(
-            "phonon_modes"
-        ):
+        if "phonon_modes" in tables and "fwhm_gauss_cm" not in columns("phonon_modes"):
             missing.append("column phonon_modes.fwhm_gauss_cm")
         if "nk_data" in tables:
             for column in ("source", "citation"):
@@ -361,9 +364,7 @@ class MaterialsDatabase:
         cursor.execute("PRAGMA table_info(phonon_modes)")
         phonon_cols = [r[1] for r in cursor.fetchall()]
         if "fwhm_gauss_cm" not in phonon_cols:
-            cursor.execute(
-                "ALTER TABLE phonon_modes ADD COLUMN fwhm_gauss_cm REAL"
-            )
+            cursor.execute("ALTER TABLE phonon_modes ADD COLUMN fwhm_gauss_cm REAL")
 
         # Migration: add provenance columns to nk_data. Older/already-shipped
         # DBs lack these columns, so add them in place and backfill existing
@@ -493,14 +494,11 @@ class MaterialsDatabase:
         if not name:
             raise ValueError("material spec needs a non-empty 'name'")
         # Values are bound, keys are not: never format a caller key into SQL.
-        valid = {
-            row[1] for row in cursor.execute("PRAGMA table_info(raman_specs)")
-        }
+        valid = {row[1] for row in cursor.execute("PRAGMA table_info(raman_specs)")}
         unknown = sorted(set(spec) - valid)
         if unknown:
             raise ValueError(
-                f"unknown column(s) {unknown}; "
-                f"valid columns are {sorted(valid)}"
+                f"unknown column(s) {unknown}; valid columns are {sorted(valid)}"
             )
         fields = {k: v for k, v in spec.items() if k != "name"}
         exists = cursor.execute(
@@ -669,7 +667,9 @@ class MaterialsDatabase:
         conn = self._connect()
         cursor = conn.cursor()
 
-        cursor.execute(_INSERT_PHONON_MODE_SQL, self._phonon_mode_row(material, mode, license))
+        cursor.execute(
+            _INSERT_PHONON_MODE_SQL, self._phonon_mode_row(material, mode, license)
+        )
 
         conn.commit()
         conn.close()
@@ -791,9 +791,7 @@ class MaterialsDatabase:
         cursor = conn.cursor()
 
         # Values are bound, keys are not: never format a caller key into SQL.
-        valid = {
-            row[1] for row in cursor.execute("PRAGMA table_info(raman_specs)")
-        }
+        valid = {row[1] for row in cursor.execute("PRAGMA table_info(raman_specs)")}
         unknown = sorted(set(kwargs) - valid)
         if unknown:
             conn.close()
@@ -802,14 +800,19 @@ class MaterialsDatabase:
                 f"valid columns are {sorted(valid)}"
             )
 
-        # Build UPDATE query dynamically
-        columns = ", ".join(f"{k} = ?" for k in kwargs)
+        # Build UPDATE query dynamically; quote identifiers like
+        # _upsert_material so SQL keywords (e.g. "references") stay valid.
+        columns = ", ".join(f'"{k}" = ?' for k in kwargs)
         values = list(kwargs.values()) + [name]
 
-        cursor.execute(f"UPDATE raman_specs SET {columns} WHERE name = ?", values)
-
-        conn.commit()
-        conn.close()
+        try:
+            cursor.execute(f"UPDATE raman_specs SET {columns} WHERE name = ?", values)
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     def delete_material(self, name: str) -> None:
         """DELETE material by name.
@@ -882,16 +885,16 @@ class MaterialsDatabase:
 
     @overload
     def get_nk_data(
-        self, material: NKMaterial, with_source: Literal[False] = ...
+        self, material: str, with_source: Literal[False] = ...
     ) -> tuple[NDArray, NDArray, NDArray]: ...
 
     @overload
     def get_nk_data(
-        self, material: NKMaterial, with_source: Literal[True]
+        self, material: str, with_source: Literal[True]
     ) -> tuple[NDArray, NDArray, NDArray, NDArray]: ...
 
     def get_nk_data(
-        self, material: NKMaterial, with_source: bool = False
+        self, material: str, with_source: bool = False
     ) -> tuple[NDArray, NDArray, NDArray] | tuple[NDArray, NDArray, NDArray, NDArray]:
         """SELECT nk data for a material.
 
@@ -935,7 +938,7 @@ class MaterialsDatabase:
         source = np.array([r[3] if r[3] is not None else "" for r in rows])
         return wl, n, k, source
 
-    def list_nk_sources(self, material: NKMaterial) -> list[str]:
+    def list_nk_sources(self, material: str) -> list[str]:
         """Return the distinct ``source`` keys stored for a material.
 
         Parameters
@@ -1037,7 +1040,7 @@ class MaterialsDatabase:
         return len(rows)
 
     def get_nk_by_source(
-        self, material: NKMaterial, source: str
+        self, material: str, source: str
     ) -> tuple[NDArray, NDArray, NDArray]:
         """SELECT tabulated nk data for a material attributed to a source.
 
@@ -1106,8 +1109,14 @@ class MaterialsDatabase:
             else:
                 gw, gn, gk, _gs = table
                 n_central, k_central = _central_nk(
-                    gw, gn, gk, wl_min, wl_max, n_points,
-                    material=material, source=source,
+                    gw,
+                    gn,
+                    gk,
+                    wl_min,
+                    wl_max,
+                    n_points,
+                    material=material,
+                    source=source,
                 )
             summaries.append(
                 {
@@ -1198,7 +1207,7 @@ class MaterialsDatabase:
         conn.close()
         return rows
 
-    def get_sellmeier(self, material: NKMaterial) -> dict | None:
+    def get_sellmeier(self, material: str) -> dict | None:
         """SELECT Sellmeier coefficients for a material.
 
         Parameters

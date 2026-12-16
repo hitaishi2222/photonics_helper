@@ -1367,9 +1367,7 @@ class MultimodeSplitStepEngine:
             self._U_list[m] = float(U_new)
             if self.include_free_carriers:
                 # N is a local diagnostic profile, not a z-carried state.
-                Bi, N_new = free_carrier_step(
-                    Bi, fb, self.grid, dz, None, self.omega0
-                )
+                Bi, N_new = free_carrier_step(Bi, fb, self.grid, dz, None, self.omega0)
                 self._N_list[m] = N_new
             out.append(np.asarray(Bi))
         return out

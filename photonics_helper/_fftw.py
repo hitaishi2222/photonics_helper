@@ -98,6 +98,7 @@ def _warn_once(key: str, message: str) -> None:
 def _next_fast_len(n: int) -> int:
     """Smallest fast FFT length ≥ n (scipy when available, else n itself)."""
     if _HAS_SCIPY:
+        assert _sp_fft is not None
         return int(_sp_fft.next_fast_len(n))
     return n
 
@@ -144,14 +145,17 @@ class _ScipyBackend:
 
     @staticmethod
     def fft(A) -> np.ndarray:
+        assert _sp_fft is not None
         return np.fft.fftshift(_sp_fft.fft(np.fft.ifftshift(A), workers=_THREADS))
 
     @staticmethod
     def ifft(A_w) -> np.ndarray:
+        assert _sp_fft is not None
         return np.fft.fftshift(_sp_fft.ifft(np.fft.ifftshift(A_w), workers=_THREADS))
 
     @staticmethod
     def convolve_full(a, b) -> np.ndarray:
+        assert _sp_signal is not None
         return np.asarray(_sp_signal.fftconvolve(a, b, mode="full"))
 
 
@@ -168,6 +172,7 @@ class _FftwBackend:
         self._exec_lock = threading.Lock()  # shared buffers: serialize execute()
 
     def _get_plan(self, shape: tuple[int, ...], dtype: np.dtype, direction: str) -> Any:
+        assert pyfftw is not None
         key = (shape, np.dtype(dtype).str, direction)
         plan = self._plans.get(key)
         if plan is None:
@@ -292,7 +297,7 @@ class _CupyBackend:
     name = "cupy"
 
     def __init__(self) -> None:
-        import cupy as cp  # lazy: the CUDA runtime is initialised only here
+        import cupy as cp  # ty: ignore[unresolved-import]  # lazy: CUDA runtime initialised here
 
         self._cp = cp
         # Touch the device so a broken/missing GPU fails here (and triggers the
@@ -317,7 +322,7 @@ class _CupyBackend:
         b = np.asarray(b)
         n = a.shape[-1] + b.shape[-1] - 1
         try:
-            from cupyx.scipy.signal import fftconvolve as _cp_conv
+            from cupyx.scipy.signal import fftconvolve as _cp_conv  # ty: ignore[unresolved-import]
 
             out = _cp_conv(cp.asarray(a), cp.asarray(b), mode="full")
         except ImportError:  # pragma: no cover - cupyx ships with cupy
@@ -435,6 +440,7 @@ def backend_name() -> str:
     if _active_name == "cupy":
         return "cupy (GPU)"
     if _active_name == "fftw":
+        assert pyfftw is not None
         return f"FFTW3 via pyfftw {pyfftw.__version__}"
     if _active_name == "scipy":
         return f"scipy.fft (pocketfft{', workers=' + str(_THREADS) if _THREADS > 1 else ''})"
