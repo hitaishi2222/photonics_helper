@@ -297,7 +297,7 @@ class _CupyBackend:
     name = "cupy"
 
     def __init__(self) -> None:
-        import cupy as cp  # ty: ignore[unresolved-import]  # lazy: CUDA runtime initialised here
+        import cupy as cp  # ty: ignore  # lazy: CUDA runtime initialised here
 
         self._cp = cp
         # Touch the device so a broken/missing GPU fails here (and triggers the
@@ -322,7 +322,7 @@ class _CupyBackend:
         b = np.asarray(b)
         n = a.shape[-1] + b.shape[-1] - 1
         try:
-            from cupyx.scipy.signal import fftconvolve as _cp_conv  # ty: ignore[unresolved-import]
+            from cupyx.scipy.signal import fftconvolve as _cp_conv  # ty: ignore
 
             out = _cp_conv(cp.asarray(a), cp.asarray(b), mode="full")
         except ImportError:  # pragma: no cover - cupyx ships with cupy

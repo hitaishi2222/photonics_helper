@@ -4,7 +4,7 @@ quadrant: reference
 
 # GNLSE spectrogram (cross-correlation FROG)
 
-`examples/27_gnlse_spectrogram.py` (125 lines)
+`examples/27_gnlse_spectrogram.py` (123 lines)
 
 ## What it produces
 

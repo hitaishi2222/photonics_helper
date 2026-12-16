@@ -461,7 +461,7 @@ class PhononResponse:
 
         labels = [f"{m.shift_cm.as_1_cm:.0f} cm⁻¹" for m in self.modes]
         strengths = [m.relative_strength for m in self.modes]
-        colors = plt.cm.viridis(np.linspace(0, 0.8, len(self.modes)))  # ty: ignore[unresolved-attribute]
+        colors = plt.get_cmap("viridis")(np.linspace(0, 0.8, len(self.modes)))
 
         ax.barh(range(len(self.modes)), strengths, color=colors)
         ax.set_yticks(range(len(self.modes)))
@@ -483,7 +483,7 @@ class PhononResponse:
                 y=labels,
                 x=[m.relative_strength for m in self.modes],
                 orientation="h",
-                marker_color=plt.cm.viridis(  # ty: ignore[unresolved-attribute]
+                marker_color=plt.get_cmap("viridis")(
                     np.linspace(0, 0.8, len(self.modes))
                 ).tolist(),
             )

@@ -4,7 +4,7 @@ quadrant: reference
 
 # GNLSE solver scheme comparison (strang / yoshida4 / etdrk4 / rk4ip)
 
-`examples/45_gnlse_scheme_comparison.py` (691 lines)
+`examples/45_gnlse_scheme_comparison.py` (692 lines)
 
 ## What it produces
 
